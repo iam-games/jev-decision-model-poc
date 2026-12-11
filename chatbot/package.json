@@ -1,0 +1,44 @@
+{
+  "name": "chatbot",
+  "version": "1.0.0",
+  "description": "POC chatbot: Thai + English RAG over three suttas, LLM only vs LLM + Jev.",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "dev": "mastra dev",
+    "build": "mastra build",
+    "start": "mastra start",
+    "fetch-passages": "node scripts/1-setup/fetch-passages.ts",
+    "index-passages": "node --env-file=.env scripts/1-setup/index-passages.ts",
+    "review-test-set": "node scripts/1-setup/review-test-set.ts",
+    "run-bots": "node scripts/2-run/run-bots.ts",
+    "eval-decisions": "node scripts/3-decision-eval/eval-decisions.ts",
+    "judge-llm": "node --env-file=.env scripts/4-answer-eval/judge-llm.ts",
+    "judge-jev": "node --env-file=.env scripts/4-answer-eval/judge-jev.ts",
+    "eval-answers": "node scripts/4-answer-eval/eval-answers.ts",
+    "eval-answers-v1": "node scripts/4-answer-eval/eval-answers-v1.ts",
+    "compare-tune": "node scripts/5-tune/compare-tune.ts",
+    "cost-from-metrics": "node scripts/6-cost/cost-from-metrics.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "4.0.105",
+    "@ai-sdk/typesafe-ai": "3.0.27",
+    "@mastra/core": "1.79.0",
+    "@mastra/duckdb": "1.15.0",
+    "@mastra/libsql": "1.27.0",
+    "@mastra/observability": "1.21.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "mastra": "1.35.0",
+    "typescript": "^6.0.3"
+  }
+}

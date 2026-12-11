@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Secrets: copy each .env.example to .env
+.env
+.env.*
+!.env.example
+
+node_modules/
+
+# The Thai corpus has no stated licence, so its text is never committed (see README.md).
+# fetch-passages builds this file locally.
+poc/chatbot/src/mastra/data/passages.ts
+# Built locally by review-test-set and eval-answers-v1. They quote the corpus.
+poc/chatbot/eval/review/
+# Raw run logs. The bot quotes the corpus in them.
+poc/results/*/runs/

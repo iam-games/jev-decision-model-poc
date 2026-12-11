@@ -1,0 +1,362 @@
+[
+ {
+  "id": "p01",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 0,
+  "end": 171,
+  "sha256": "a9ed1af399858358e48ba516632b6d48fb9a446f7b4eb19fa530c037d9bcf16a"
+ },
+ {
+  "id": "p02",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 172,
+  "end": 450,
+  "sha256": "8497539b1d7189b432d2ffafc6549bf3458d25bb6f31106b7ce47f204b8ee7e4"
+ },
+ {
+  "id": "p03",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 451,
+  "end": 624,
+  "sha256": "7098c38955ebfc79b66a5d13a0a473fc385a786970762b1f56c9a898eba848fc"
+ },
+ {
+  "id": "p04",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 625,
+  "end": 945,
+  "sha256": "a0af8105a93933e20842a10042db8d9f0ac89a6969e56fb1275da9c1c5aeafa7"
+ },
+ {
+  "id": "p05",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 946,
+  "end": 1228,
+  "sha256": "57f74b6970d53eabb78c94461b1baa26b6c75f2c33bce07110f6a67da4f1b72f"
+ },
+ {
+  "id": "p06",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 1229,
+  "end": 1386,
+  "sha256": "8b6b7184c512b48169afafe3972b413d0ff29d6782c4a99eebbf3377627f9333"
+ },
+ {
+  "id": "p07",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 1387,
+  "end": 1501,
+  "sha256": "868ccc630fca1994feeb4fb7cf1dd8646c286a8fb2cebdeea0800b3df0b3785f"
+ },
+ {
+  "id": "p08",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 1502,
+  "end": 1610,
+  "sha256": "9bad13c3745707cf67fba802ae3afbc802a69ae7726b493376ea1a8606654c1e"
+ },
+ {
+  "id": "p09",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 1611,
+  "end": 1792,
+  "sha256": "5160c53f4ee298c3839992858dfb566627d524bff08d4a79b727940de372ba41"
+ },
+ {
+  "id": "p10",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 1793,
+  "end": 2164,
+  "sha256": "3dca1fa970055f2dd1f9eebc140ee991ca396add08c6257cbee9c98e3b246125"
+ },
+ {
+  "id": "p11",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 2165,
+  "end": 2369,
+  "sha256": "c2d36265e3c10c66f10aee71fda7076691a9109e91139f58375ca2a2bd5fe2fb"
+ },
+ {
+  "id": "p12",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 2370,
+  "end": 2678,
+  "sha256": "4afd64279434221925afff0378db3e2788ca0356123c712b8ba1a46a6742c48b"
+ },
+ {
+  "id": "p13",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 2679,
+  "end": 2976,
+  "sha256": "5a855a53a9eebf7bb561db47b3fc51e22fff2b43f3fe0e9dea1176fea4624bff"
+ },
+ {
+  "id": "p14",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 2977,
+  "end": 3252,
+  "sha256": "8aa8ec7c169cb6dc967d396eb39c171760a5ae19757528dec13bd23029f00a71"
+ },
+ {
+  "id": "p15",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 3253,
+  "end": 3443,
+  "sha256": "f0abf535d92cf432483ac705245064b3662f9cd952bce2fcb7b73f0a47701ae4"
+ },
+ {
+  "id": "p16",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 3444,
+  "end": 3638,
+  "sha256": "15ec651bca1b6624baa1cdb5bfbe049764b7597b790b72da32c6c9118519102d"
+ },
+ {
+  "id": "p17",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 3639,
+  "end": 3861,
+  "sha256": "1ebe07e9fe8fdb1b3e902cd37cf15fac7dbd1230d8bc0704d945208cfbdeaaa7"
+ },
+ {
+  "id": "p18",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 3862,
+  "end": 4449,
+  "sha256": "0febe46ca72039b9b0b0b90a23c99d0552bf0f0cd66c5ae0beb614109a21beaa"
+ },
+ {
+  "id": "p19",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 4450,
+  "end": 4645,
+  "sha256": "2645de3cb27e0784d4c00c0e3d443c016596407da4ef3fc70252c178c7c7fb96"
+ },
+ {
+  "id": "p20",
+  "sutta": "sn56.11",
+  "suttaName": "ธัมมจักกัปปวัตตนสูตร",
+  "start": 4646,
+  "end": 4815,
+  "sha256": "f925463f23e81fec158b9bbe9a4cc30c00fe207b525c8e72e3fd53bd37e0ef5b"
+ },
+ {
+  "id": "p21",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 0,
+  "end": 143,
+  "sha256": "100c51a31cf516854f73de85ad1a6677d66738541c2d4b6177641669ca75148d"
+ },
+ {
+  "id": "p22",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 144,
+  "end": 476,
+  "sha256": "24d37fbfc186471248e1983b8e80dc7543ce6593d1c608b610ccee1d85ebf9f2"
+ },
+ {
+  "id": "p23",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 477,
+  "end": 809,
+  "sha256": "f75b578a5de03ab00a41864aba633ee46d42df1b7da101947b2057a8e7a053ae"
+ },
+ {
+  "id": "p24",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 810,
+  "end": 1149,
+  "sha256": "47147bee75051ca3502be52edb5d2fa4eaca7adbe3c8b27a676c55269d5c271d"
+ },
+ {
+  "id": "p25",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 1150,
+  "end": 1497,
+  "sha256": "0369977ee1425546d96505614c5d8083080a59101f91a282696be879199aaa67"
+ },
+ {
+  "id": "p26",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 1498,
+  "end": 1844,
+  "sha256": "6c427f2bda041993ddf511f5b048294646f64bf981cef07daa70cd17616bb0af"
+ },
+ {
+  "id": "p27",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 1845,
+  "end": 2053,
+  "sha256": "e910804727672457300431b49c62db057eede5c4054cddf2302f6d025ef1372d"
+ },
+ {
+  "id": "p28",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 2054,
+  "end": 2222,
+  "sha256": "08657d55601fc51fa2d7328e477f694c21ed9f934199d3e55021b565e5c0ef9c"
+ },
+ {
+  "id": "p29",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 2223,
+  "end": 2426,
+  "sha256": "c7b1f5f2956544d3c8bbbf90485c63fa9f817bd4d2e5a258cc39028bf3f69bb8"
+ },
+ {
+  "id": "p30",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 2427,
+  "end": 2591,
+  "sha256": "b6e486b120c1322aa421a85c17aa454124b0110e3182335d500479d95251b8d1"
+ },
+ {
+  "id": "p31",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 2592,
+  "end": 2887,
+  "sha256": "1d70ff4295f7ca89644af1d883319c28210ee116948ec27c4dc2c3eecca6f14d"
+ },
+ {
+  "id": "p32",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 2888,
+  "end": 3101,
+  "sha256": "0e86f180545db9b39f9bf4d8192cf6961521c23a2348c8f13b93b742c3a22832"
+ },
+ {
+  "id": "p33",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 3102,
+  "end": 3315,
+  "sha256": "1280b38d0afc3039f57c5a1bebdc839aa537ebd45625c2170ef04f8b93006cc5"
+ },
+ {
+  "id": "p34",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 3316,
+  "end": 3532,
+  "sha256": "9da364380dd0663d1c23c86a5952e1bd10a258f63125c69ae6b918bda0c33675"
+ },
+ {
+  "id": "p35",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 3533,
+  "end": 3795,
+  "sha256": "fa9e508c5f8b8a4c90c8e5d7d069f1993b7215cadee220bb78446ab347b9c23c"
+ },
+ {
+  "id": "p36",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 3796,
+  "end": 3976,
+  "sha256": "abb3e27e2bc8de37745e630688e6b9aa8c12bdde3f727301dd2883615c55f1c2"
+ },
+ {
+  "id": "p37",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 3977,
+  "end": 4132,
+  "sha256": "c09c0fac8b3711e2d00ee04ed2ec09c7cbb261cc83f792df5fd815e01e9731e7"
+ },
+ {
+  "id": "p38",
+  "sutta": "sn22.59",
+  "suttaName": "อนัตตลักขณสูตร",
+  "start": 4133,
+  "end": 4351,
+  "sha256": "6e8aa7cf2d6d2c22f22c11cdfc52d9aa2272654d53a916cc389c913048e86d58"
+ },
+ {
+  "id": "p39",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 0,
+  "end": 171,
+  "sha256": "ba360d5923e3e0d553910637e8f23001a7f6974f5c4b9828ad8e1e31fc19ad9b"
+ },
+ {
+  "id": "p40",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 172,
+  "end": 262,
+  "sha256": "07e2fb0b28d36d9514a567d329e0f4a69354b7740c3e4a47879f94132375da35"
+ },
+ {
+  "id": "p41",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 263,
+  "end": 524,
+  "sha256": "01ca0e6215010046224824edfd8d48ab93da6a8be4dbdafe237e4a9ad5f78f47"
+ },
+ {
+  "id": "p42",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 525,
+  "end": 773,
+  "sha256": "dc1abb82ae7a277bceb4d289d4f80861a3d92127bd20a740b22b1da3b17e0ead"
+ },
+ {
+  "id": "p43",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 774,
+  "end": 1140,
+  "sha256": "074bd1b5c3ad2ed011db8725926b9a895dcf78b491897dca3c110ee6dc26c4b9"
+ },
+ {
+  "id": "p44",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 1141,
+  "end": 1353,
+  "sha256": "f5ba1b805aeabfb5819623e04392f087a2c8c8b1152d0139b818f1c5de5dfe34"
+ },
+ {
+  "id": "p45",
+  "sutta": "sn35.28",
+  "suttaName": "อาทิตตปริยายสูตร",
+  "start": 1354,
+  "end": 1568,
+  "sha256": "648a5687cce2d842337c0024d000f12adf8ac78821796f2da359e1ca844b7026"
+ }
+]

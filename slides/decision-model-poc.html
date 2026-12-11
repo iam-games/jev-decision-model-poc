@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Decision Model POC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a fixed 1280×720 stage scaled to the window; one slide at a time. A (LLM only) is always amber, B (LLM + Jev) always teal. */
+:root {
+  --bg: #eef1f4;
+  --surface: #ffffff;
+  --sunk: #f3f5f8;
+  --ink: #141a24;
+  --muted: #5a6475;
+  --line: #d9dee6;
+  --jev: #0d7a6b;
+  --jev-soft: #d7eeea;
+  --llm: #b0601c;
+  --llm-soft: #f6e5d3;
+  --warn: #a8321f;
+  --divider: #0d6b5e;
+  --on-divider: #f2fbf9;
+  --on-divider-muted: #c9ece5;
+  --font-display: "Anuphan", "Noto Sans Thai", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "IBM Plex Sans Thai", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1118; --surface: #141b25; --sunk: #19212d; --ink: #e6ebf2; --muted: #9aa5b6; --line: #283241;
+    --jev: #3cc4af; --jev-soft: #10342f; --llm: #e39a56; --llm-soft: #3a2817; --warn: #ef7a64;
+    --divider: #0f4a42; --on-divider: #eefaf7; --on-divider-muted: #a9dcd2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1118; --surface: #141b25; --sunk: #19212d; --ink: #e6ebf2; --muted: #9aa5b6; --line: #283241;
+  --jev: #3cc4af; --jev-soft: #10342f; --llm: #e39a56; --llm-soft: #3a2817; --warn: #ef7a64;
+  --divider: #0f4a42; --on-divider: #eefaf7; --on-divider-muted: #a9dcd2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); overflow: hidden; }
+
+.viewport { position: fixed; inset: 0; display: grid; place-items: center; }
+.stage { width: 1280px; height: 720px; position: relative; transform-origin: center center; flex: none; }
+
+.slide {
+  position: absolute; inset: 0; width: 1280px; height: 720px;
+  padding: 52px 72px 60px; display: flex; flex-direction: column; gap: 22px;
+  background: var(--surface); border-radius: 14px; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 12px 40px rgb(0 0 0 / .08);
+  opacity: 0; visibility: hidden; transition: opacity .25s ease;
+  font-size: 19px; line-height: 1.55;
+}
+.slide.active { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+
+.eyebrow { font-family: var(--font-mono); font-size: 13.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--jev); display: flex; gap: 12px; align-items: center; }
+.eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--jev); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -.005em; }
+h1 { font-size: 60px; line-height: 1.12; font-weight: 700; }
+h2 { font-size: 36px; line-height: 1.22; font-weight: 700; }
+h3 { font-size: 21px; line-height: 1.3; font-weight: 600; }
+p { margin: 0; }
+.lead { font-size: 22px; color: var(--muted); max-width: 60ch; }
+.muted { color: var(--muted); }
+.small { font-size: 15.5px; line-height: 1.5; }
+.tiny { font-size: 13px; line-height: 1.45; }
+code, .mono { font-family: var(--font-mono); font-size: .88em; }
+code { background: var(--sunk); border: 1px solid var(--line); border-radius: 5px; padding: 0 .3em; }
+b, strong { font-weight: 600; }
+
+.head { display: flex; flex-direction: column; gap: 8px; }
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
+.row { display: grid; gap: 22px; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); align-items: start; }
+.row.stretch { align-items: stretch; }
+.stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card.sunk { background: var(--sunk); }
+.card.jev { border-color: color-mix(in srgb, var(--jev) 45%, var(--line)); background: var(--jev-soft); }
+.card.llm { border-color: color-mix(in srgb, var(--llm) 45%, var(--line)); background: var(--llm-soft); }
+.card h3 { font-size: 19px; }
+.label { font-family: var(--font-mono); font-size: 13px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+
+ul.points { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 8px; }
+ul.points li::marker { color: var(--jev); }
+ol.points { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 8px; }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 12.5px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--sunk); white-space: nowrap; }
+.pill.lg { font-size: 16px; padding: 5px 14px; }
+.pill.a { color: var(--llm); border-color: color-mix(in srgb, var(--llm) 40%, var(--line)); background: var(--llm-soft); }
+.pill.b { color: var(--jev); border-color: color-mix(in srgb, var(--jev) 40%, var(--line)); background: var(--jev-soft); }
+.swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.swatch.a { background: var(--llm); } .swatch.b { background: var(--jev); }
+
+table.t { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.45; }
+table.t th { text-align: left; font-family: var(--font-mono); font-size: 12.5px; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 0 12px 8px 0; border-bottom: 1px solid var(--line); }
+table.t td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.t tr:last-child td { border-bottom: none; }
+table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 15px; }
+table.t .hl td { background: color-mix(in srgb, var(--jev-soft) 70%, transparent); }
+
+pre.code { margin: 0; font-family: var(--font-mono); font-size: 14.5px; line-height: 1.6; background: var(--sunk); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; overflow: hidden; white-space: pre; }
+pre.code.sm { font-size: 12.5px; line-height: 1.5; padding: 12px 16px; }
+.k { color: var(--jev); } .s { color: var(--llm); } .c { color: var(--muted); }
+
+/* Probability readout: the visual signature of a decision model */
+.readout { font-family: var(--font-mono); font-size: 15px; display: grid; grid-template-columns: max-content 1fr 3.2em; gap: 7px 14px; align-items: center; }
+.readout .opt { color: var(--ink); }
+.readout .val { text-align: right; font-variant-numeric: tabular-nums; }
+.track { height: 12px; border-radius: 3px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }
+.fill { height: 100%; background: var(--jev); }
+.fill.a { background: var(--llm); }
+.fill.dim { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+
+.flow { display: flex; align-items: stretch; gap: 10px; flex-wrap: nowrap; }
+.node { border: 1px solid var(--line); border-radius: 9px; background: var(--surface); padding: 10px 12px; font-size: 14.5px; line-height: 1.35; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.node .id { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+.node.dec { border-color: var(--jev); box-shadow: inset 0 0 0 1px var(--jev); }
+.node.shared { background: var(--sunk); }
+.arrow { align-self: center; color: var(--muted); font-family: var(--font-mono); }
+
+.foot { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between; gap: 24px; font-size: 12.5px; color: var(--muted); }
+.foot .src { min-width: 0; }
+.foot .no { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.datatag { font-family: var(--font-mono); font-size: 12px; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 2px 8px; align-self: flex-start; }
+
+/* Big figures, results only */
+.figure { display: flex; flex-direction: column; gap: 6px; }
+.figure .big { font-family: var(--font-display); font-weight: 700; font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
+.figure .vs { font-family: var(--font-mono); font-size: 16px; color: var(--muted); }
+
+/* Bar charts */
+.chart { display: grid; grid-template-columns: 250px 1fr; gap: 10px 18px; align-items: center; font-size: 15.5px; }
+.chart .name { line-height: 1.3; }
+.pair { display: grid; gap: 4px; }
+.bar { display: grid; grid-template-columns: 1fr 4.6em; gap: 10px; align-items: center; }
+.bar .v { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.stackbar { display: flex; height: 26px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); background: var(--sunk); }
+.stackbar span { height: 100%; }
+.legend { display: flex; gap: 18px; font-size: 14px; color: var(--muted); align-items: center; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Section dividers and the title */
+.slide.divider { background: var(--divider); color: var(--on-divider); justify-content: center; }
+.slide.divider .eyebrow { color: var(--on-divider-muted); }
+.slide.divider .eyebrow .dot { background: var(--on-divider-muted); }
+.slide.divider h1 { font-size: 64px; }
+.slide.divider .lead { color: var(--on-divider-muted); }
+a { color: var(--jev); text-underline-offset: 2px; }
+.slide.title { justify-content: center; }
+
+/* Speaker notes */
+.notes { display: none; }
+#notes-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 34vh; overflow: auto; background: var(--surface); border-top: 1px solid var(--line); padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); font-size: 16px; line-height: 1.6; z-index: 5; }
+#notes-panel .label { margin-bottom: 4px; }
+
+.controls { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 6px; z-index: 6; opacity: .35; transition: opacity .2s; }
+.controls:hover, .controls:focus-within { opacity: 1; }
+.controls button { font-family: var(--font-mono); font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; cursor: pointer; }
+.controls button:focus-visible { outline: 2px solid var(--jev); outline-offset: 2px; }
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--jev); z-index: 6; transition: width .25s; }
+
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  body { overflow: visible; background: var(--surface); }
+  .viewport { position: static; display: block; }
+  .stage { transform: none !important; width: 1280px; height: auto; }
+  .slide { position: relative; opacity: 1; visibility: visible; border-radius: 0; box-shadow: none; break-after: page; }
+  .controls, .progress, #notes-panel { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="viewport"><div class="stage" id="stage">
+
+<!-- ===================== 1. Title ===================== -->
+<section class="slide title">
+  <div class="row" style="--cols: 2; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 56px;">
+    <div class="stack" style="gap: 20px;">
+      <div class="eyebrow"><span class="dot"></span>Knowledge sharing · POC</div>
+      <h1>Decision Model กับ Jev</h1>
+      <p class="lead">เทียบ chatbot RAG ไทย–อังกฤษสองแบบ: <b style="color: var(--llm)">LLM อย่างเดียว</b> กับ <b style="color: var(--jev)">LLM + Jev</b> ทั้ง cost, latency และคุณภาพ</p>
+      <p class="muted small">30 ตุลาคม 2026</p>
+    </div>
+    <div class="card sunk" style="gap: 14px; padding: 22px 24px;">
+      <div class="label">คำตอบจริงจากบอท B · D2 routing</div>
+      <div class="mono small"><span class="c">state</span>&nbsp;&nbsp;&nbsp;"หมื่นโลกธาตุเกิดอะไรขึ้น"</div>
+      <div class="mono small"><span class="c">question</span> "What kind of message did the user send?"</div>
+      <div class="readout">
+        <span class="opt">in_scope</span><div class="track"><div class="fill" style="width: 98%"></div></div><span class="val">0.98</span>
+        <span class="opt muted">อื่นๆ</span><div class="track"><div class="fill dim" style="width: 2%"></div></div><span class="val muted">0.02</span>
+      </div>
+      <p class="tiny muted">ไม่มีข้อความให้ parse: ได้ label กับ probability ที่ code เอาไปใช้ต่อได้ทันที</p>
+    </div>
+  </div>
+  <aside class="notes">เปิดด้วยภาพนี้: นี่คือสิ่งที่ decision model ส่งกลับมา ไม่ใช่ข้อความ แต่เป็นคำตอบที่มี type กับ probability ทั้ง talk นี้จะอธิบายว่ามันคืออะไร เราใช้มันใน chatbot อย่างไร และผลเป็นอย่างไร</aside>
+</section>
+
+<!-- ===================== Divider 1 ===================== -->
+<section class="slide divider">
+  <div class="eyebrow"><span class="dot"></span>ส่วนที่ 1</div>
+  <h1>Decision model<br>คืออะไร</h1>
+  <p class="lead">model ที่<b>เลือก</b>คำตอบ แทนที่จะ<b>เขียน</b></p>
+</section>
+
+<!-- ===================== 3. Problem ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>ปัญหา</div><h2>บางครั้ง code ต้องตัดสินใจจาก "ความหมาย" ของข้อความ</h2></div>
+  <div class="body">
+    <p class="lead"><b style="color: var(--ink)">"คุณครูลืมรหัสผ่านเข้า back-office"</b> → ส่งให้ทีมไหน?</p>
+    <table class="t">
+      <thead><tr><th style="width: 30%">เครื่องมือ</th><th>ได้อะไรกลับมา</th></tr></thead>
+      <tbody>
+        <tr><td>Chat LLM</td><td class="muted">"ดูเหมือนคุณครูจะเข้าระบบไม่ได้ แนะนำให้ติดต่อทีม…"</td></tr>
+        <tr><td>LLM + structured output</td><td><code>{"team": "account"}</code></td></tr>
+        <tr class="hl"><td><b>Decision model</b></td><td><span class="mono">account 0.97 · technical 0.02 · content 0.01</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — System One</span><span class="no"></span></div>
+  <aside class="notes">ทั้งสามแบบ "เข้าใจ" ข้อความได้ แต่ได้ของกลับมาต่างกัน Chat LLM ให้ข้อความ code ต้องไปหาชื่อทีมเอง Structured output ให้ label แต่ปกติไม่มี probability ของแต่ละตัวเลือก Decision model ให้ label พร้อม probability code แตก branch ตั้ง threshold และ log ได้ทันที LLM ถูกออกแบบมาให้เขียนข้อความให้คนอ่าน ถ้าจะใช้ตัดสินใจ ต้องบังคับรูปแบบแล้ว parse กลับ</aside>
+</section>
+
+<!-- ===================== 4. What a decision model is ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Decision model</div><h2>ส่งข้อมูลกับคำถาม ได้คำตอบจากตัวเลือก พร้อม probability</h2></div>
+  <div class="body">
+    <div class="flow" style="gap: 12px;">
+      <div class="card" style="flex: 1.1; gap: 10px;">
+        <div class="label">1 · ส่งให้ Jev</div>
+        <div><span class="pill lg">state</span></div>
+        <p class="mono">"คุณครูลืมรหัสผ่านเข้า back-office"</p>
+        <div><span class="pill lg">คำถาม + ตัวเลือก</span></div>
+        <p>"ส่งให้ทีมไหน?"<br><code>account</code> · <code>technical</code> · <code>content</code></p>
+      </div>
+      <span class="arrow">→</span>
+      <div class="card jev" style="flex: 1.15; gap: 10px;">
+        <div class="label">2 · Jev ตอบ</div>
+        <p class="mono">choice: <b>"account"</b></p>
+        <div class="readout">
+          <span class="opt">account</span><div class="track"><div class="fill" style="width: 97%"></div></div><span class="val">0.97</span>
+          <span class="opt">technical</span><div class="track"><div class="fill dim" style="width: 2%"></div></div><span class="val">0.02</span>
+          <span class="opt">content</span><div class="track"><div class="fill dim" style="width: 1%"></div></div><span class="val">0.01</span>
+        </div>
+      </div>
+      <span class="arrow">→</span>
+      <div class="card sunk" style="flex: .9; gap: 10px;">
+        <div class="label">3 · code ทำต่อ</div>
+        <p><code>account</code> → คิวทีมบัญชี</p>
+      </div>
+    </div>
+    <div class="legend" style="gap: 10px;"><span class="pill lg">ไม่ต้องฝึก model</span><span class="pill lg">ตอบนอกตัวเลือกไม่ได้</span><span class="pill lg">มี probability ทุกตัวเลือก</span></div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — System One, Primitives, Introducing System One models and Jev · ตัวเลข probability เป็นตัวอย่าง</span><span class="no"></span></div>
+  <aside class="notes">state คือข้อมูลที่ให้ตัดสิน คำถามเราเขียนเอง พร้อมตัวเลือกที่เป็นไปได้ ตัวเลือกคือ branch ถัดไปของ code เหมือน case ใน switch ไม่ต้องฝึก model ด้วยข้อมูลของเรา อยากเพิ่มทีมก็แค่เพิ่มตัวเลือก TypeSafe บอกว่า "never makes type errors" คือตอบนอกตัวเลือกไม่ได้ แต่ยังเลือกผิดได้ probability ต่ำ ส่งให้คนดูได้ เทียบกับ function ธรรมดา: ใส่ input ได้ output ที่มี type แค่ input เป็นข้อความ และ output มี probability ติดมา ใน POC เราเรียก Jev ผ่าน Mastra Classifier</aside>
+</section>
+
+<!-- ===================== 4b. System One ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>System One</div><h2>ชื่อที่บอกหลักการ: judgment ที่เร็วและแคบ</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 2; gap: 24px;">
+      <div class="card jev" style="gap: 10px;"><div class="label">System 1</div><h3 style="font-size: 26px;">เร็ว · สัญชาตญาณ</h3><p>→ <b>Jev</b></p></div>
+      <div class="card" style="gap: 10px;"><div class="label">System 2</div><h3 style="font-size: 26px;">ช้า · รอบคอบ</h3><p>→ <b>LLM</b></p></div>
+    </div>
+    <div class="card sunk"><p style="font-size: 21px;">"unstructured state in, typed probabilistic decisions out"</p></div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — System One, Introducing System One models and Jev, Jev 1.13 jaggedness (ตรวจ 2026-10-30)</span><span class="no"></span></div>
+  <aside class="notes">ชื่อมาจาก Kahneman, Thinking, Fast and Slow: "System 1 thinking is fast and intuitive. System 2 is slower and more deliberate." TypeSafe: "Here, the emphasis is on fast, focused judgments." เช่น อ่านข้อความแล้วรู้ทันทีว่าเป็นเรื่องรหัสผ่าน งานคิดหลายขั้น วางแผน เขียนคำตอบยาว ยังเป็นของ LLM TypeSafe บอกให้เลี่ยง "System Two tasks" กับ Jev ประโยคเต็ม: "Think of Jev as a frontier-intelligence function call: unstructured state in, typed probabilistic decisions out." และ "System One models do not write replies, produce code, or generate explanations of their reasoning." เกร็ด: ชื่อ Jev มาจาก William Stanley Jevons: เมื่อ intelligence ถูกลง คนจะใช้มากขึ้น</aside>
+</section>
+
+<!-- ===================== 4c. Training ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>วิธีฝึก · RLCD</div><h2>LLM ถูกฝึกให้เขียน Jev ถูกฝึกให้ตอบ probability ที่ซื่อตรง</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 3; gap: 16px;">
+      <div class="card"><div class="label">RLHF</div><h3>→ Chatbot</h3><p>คำตอบที่<b>คนชอบ</b></p></div>
+      <div class="card"><div class="label">RLVR</div><h3>→ Reasoning model</h3><p>คำตอบที่<b>ตรวจได้</b> เช่นคณิต</p></div>
+      <div class="card jev"><div class="label">RLCD</div><h3>→ Jev</h3><p><b>decision + probability</b> ที่ซื่อตรง</p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — AI primer, Introducing System One models and Jev (ตรวจ 2026-10-30)</span><span class="no"></span></div>
+  <aside class="notes">"Pretrained language models have been adapted in two major ways. TypeSafe adds a third." RLHF (human feedback) ฝึกให้ตอบแบบที่คนชอบ เสี่ยง "sycophancy and confident-sounding hallucinations" RLVR (verifiable rewards) "strong at tasks such as mathematics" แต่ "slower and more expensive" RLCD = Reinforcement Learning for Calibrated Decisions: ตอบเป็น decision และ probability "instead of generated text" เป้าหมายคือ "answers with epistemically honest probabilities" ผลคือ code ตั้ง threshold แบบ 0.7 ได้ เพราะตัวเลขมีความหมาย TypeSafe เปิดเผยแค่ชื่อและเป้าหมาย ไม่เปิดเผยวิธีฝึก ความซื่อตรงของ probability ต้องวัดกับข้อมูลของเราเอง เกร็ด: RLHF ถูกร่วมคิดค้นโดย Diogo Almeida ซึ่งเป็น cofounder ของ TypeSafe</aside>
+</section>
+
+<!-- ===================== 5. Why fast ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>ทำไมถึงเร็ว</div><h2>ความช้าส่วนใหญ่อยู่ที่ "การเขียน" ไม่ใช่ "การอ่าน"</h2></div>
+  <div class="body">
+    <div class="card sunk" style="gap: 14px;">
+      <div class="label">LLM: อ่านรอบเดียว แล้วเขียนทีละ token</div>
+      <div class="flow">
+        <div class="node" style="flex: 2.2;"><span class="id">prefill</span>อ่านทั้งหมด</div>
+        <span class="arrow">→</span>
+        <div class="node" style="flex: 1;"><span class="id">decode</span>"ดู"</div>
+        <div class="node" style="flex: 1;"><span class="id">decode</span>"เหมือน"</div>
+        <div class="node" style="flex: 1;"><span class="id">decode</span>"คุณครู"</div>
+        <div class="node" style="flex: .6; align-items: center; justify-content: center;">…</div>
+        <div class="node" style="flex: 1.2;"><span class="id">decode</span>"account"</div>
+      </div>
+      <div class="label" style="margin-top: 6px; color: var(--jev);">Decision model: อ่านรอบเดียว ให้คะแนนทุกตัวเลือกพร้อมกัน</div>
+      <div class="flow">
+        <div class="node dec" style="flex: 2.2;"><span class="id">อ่านครั้งเดียว</span>state + คำถาม + ตัวเลือก</div>
+        <span class="arrow">→</span>
+        <div class="node dec" style="flex: 3;"><span class="id">ให้คะแนนพร้อมกัน</span><span class="mono small">account 0.97 · technical 0.02 · content 0.01</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: Modular — How does an LLM work? · Anthropic — Extended thinking · Cloudflare — Introducing Clef</span><span class="no"></span></div>
+  <aside class="notes">ประเด็นเดียว: ไม่ต้องเขียน ก็เลยเร็ว Decode: ทุก token ต้องรอ token ก่อนหน้า คำตอบยิ่งยาวยิ่งวนหลายรอบ structured output ก็ยัง decode แค่สั้นลง Thinking: การคิดคือการเขียน token เพิ่ม และคิดเงินเป็น output token ยิ่งคิดมากยิ่งช้าและแพง ตัวอย่างจริง: Cloudflare Clef จัดหมวดเว็บไซต์ใน 2.2 วินาที เทียบ LLM ที่เร็วที่สุดของเขา 4.7 วินาที (Cloudflare วัดเอง) Jev ไม่เปิดเผย architecture บอกแค่ว่าสร้าง output ทั้งหมดใน query เดียว</aside>
+</section>
+
+<!-- ===================== 6. Probability vs confidence ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Probability กับ confidence</div><h2>สองตัวเลข สองคำถาม</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; gap: 28px;">
+      <div class="card sunk" style="gap: 12px;">
+        <div class="mono small">"คุณครูลืมรหัสผ่านเข้า back-office"</div>
+        <div class="readout">
+          <span class="opt">account</span><div class="track"><div class="fill" style="width: 97%"></div></div><span class="val">0.97</span>
+          <span class="opt">technical</span><div class="track"><div class="fill dim" style="width: 2%"></div></div><span class="val">0.02</span>
+          <span class="opt">content</span><div class="track"><div class="fill dim" style="width: 1%"></div></div><span class="val">0.01</span>
+        </div>
+        <div class="figure" style="flex-direction: row; align-items: baseline; gap: 12px;"><span class="label">confidence</span><span class="big" style="font-size: 40px; color: var(--jev);">0.95</span><span class="small muted">ชัด</span></div>
+      </div>
+      <div class="card sunk" style="gap: 12px;">
+        <div class="mono small">"เข้าระบบได้ แต่หน้า minigame ไม่ขึ้น"</div>
+        <div class="readout">
+          <span class="opt">account</span><div class="track"><div class="fill dim" style="width: 45%"></div></div><span class="val">0.45</span>
+          <span class="opt">technical</span><div class="track"><div class="fill" style="width: 50%"></div></div><span class="val">0.50</span>
+          <span class="opt">content</span><div class="track"><div class="fill dim" style="width: 5%"></div></div><span class="val">0.05</span>
+        </div>
+        <div class="figure" style="flex-direction: row; align-items: baseline; gap: 12px;"><span class="label">confidence</span><span class="big" style="font-size: 40px; color: var(--llm);">0.25</span><span class="small muted">ลังเล</span></div>
+      </div>
+    </div>
+    <div class="row" style="--cols: 4; gap: 16px;">
+      <div class="card"><div class="label">Probability</div><p>ตัวไหนน่าจะใช่</p></div>
+      <div class="card"><div class="label">Confidence</div><p>ชัดพอให้ code ทำต่อไหม</p></div>
+      <div class="card"><div class="label">Calibrated</div><p>บอก 0.8 → ถูกราว 80% ของกลุ่ม</p></div>
+      <div class="card"><div class="label">ระวัง</div><p>ชัด ≠ ถูก</p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Confidence (ตัวเลข confidence คำนวณจากสูตรใน docs), System One</span><span class="no"></span></div>
+  <aside class="notes">Probability คือโอกาสของแต่ละตัวเลือก รวมกันได้ 1 Confidence เป็นตัวเลขเดียว 0–1 บอกว่า probability กองที่ตัวเดียวหรือกระจาย Calibrated: ถ้าบอก 0.8 กับหลายๆ เคส ควรถูกราว 80% ของเคสเหล่านั้น เป็นเรื่องของกลุ่ม ไม่รับประกันข้อเดียว ("Calibration is measured across groups of predictions") Confidence สูงไม่ได้แปลว่าถูก แค่แปลว่าเลือกได้ชัด การใช้งาน: confidence สูง → ทำต่ออัตโนมัติ, กลาง → ถามผู้ใช้หรือ flag, ต่ำ → ส่งให้คน เส้นแบ่งขึ้นกับความเสี่ยงของงาน</aside>
+</section>
+
+<!-- ===================== 6b. Good for / not for ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>เหมาะกับอะไร · ไม่เหมาะกับอะไร</div><h2>เหมาะกับ judgment เรื่องความหมาย ที่เราระบุคำตอบที่เป็นไปได้ได้</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 2; gap: 26px;">
+      <div class="card jev" style="gap: 12px;">
+        <div class="label">เหมาะ</div>
+        <div class="legend" style="gap: 8px; color: var(--ink);"><span class="pill lg b">Classification</span><span class="pill lg b">Detection</span><span class="pill lg b">Scoring</span><span class="pill lg b">Routing</span><span class="pill lg b">Search · Ranking</span><span class="pill lg b">Verification</span><span class="pill lg b">Data extraction</span></div>
+      </div>
+      <div class="card" style="gap: 12px;">
+        <div class="label">ไม่เหมาะ</div>
+        <div class="legend" style="gap: 8px; color: var(--ink);"><span class="pill lg">การเขียน</span><span class="pill lg">คณิต · การนับ</span><span class="pill lg">งาน System Two</span><span class="pill lg">state ที่รกเกินไป</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Use-case map ("Example task categories"), System One, Jev 1.13 jaggedness (ตรวจ 2026-10-30)</span><span class="no"></span></div>
+  <aside class="notes">เหมาะ (task categories ของ TypeSafe): Classification เลือกหมวดเดียว เช่นข้อความเป็นเรื่องบัญชี ระบบ หรือเนื้อหา · Detection มีลักษณะนี้ไหม เช่นพยายามขอเฉลยข้อสอบไหม · Scoring ระดับบนสเกล เช่นคำตอบนักเรียนตรง rubric แค่ไหน · Routing หมวดคือเส้นทาง code ถัดไป · Search/Retrieval/Ranking หา เลือก เรียง context · Verification ตรวจหาความผิดที่รู้จัก เช่น citation รองรับ claim ไหม · ML Feature / Data Extraction ดึงสัญญาณหรือ field จากข้อความ ไม่เหมาะ: การเขียน ("if you really need to generate text… there are other models for that") · คณิตและการนับ ("Jev is not a calculator." ให้ code ทำ) · งาน System Two คิดหลายขั้น ให้แยกก่อนหรือให้ LLM ทำ · state ที่รก ("Jev suffers from context rot") และมันไม่รู้ fact ที่ไม่อยู่ใน input จำรูปแบบ ไม่ต้องจำ use case</aside>
+</section>
+
+<!-- ===================== 7. Providers ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>หลายเจ้า หลักการเดียวกัน</div><h2>Decision model เป็น "ประเภท" ของ model เหมือน LLM</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 4; gap: 16px;">
+      <div class="card jev"><div class="label">TypeSafe</div><h3>Jev</h3></div>
+      <div class="card"><div class="label">Cloudflare</div><h3>Clef · Clef-flash</h3></div>
+      <div class="card"><div class="label">OpenAI</div><h3>Decisions API</h3></div>
+      <div class="card"><div class="label">OpenRouter</div><h3>22 models · 13 เจ้า</h3></div>
+    </div>
+    <div class="legend" style="gap: 10px;"><span class="pill lg">request เหมือนกัน: state + คำถาม</span><span class="pill lg">เปลี่ยนเจ้า → ทดสอบ threshold ใหม่</span></div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: OpenRouter — Jev / Decisions API · Cloudflare — Introducing Clef · OpenAI — Decisions API guide · Vercel — AI SDK: Decisions</span><span class="no"></span></div>
+  <aside class="notes">Jev: decision model ตัวแรกบน OpenRouter จ่ายแค่ input token Clef: เจ้าเดียวที่เปิดเผยวิธีทำงานข้างใน สร้างต่อจาก Qwen 27B / 9B OpenAI Decisions API: gpt-6-luna ถามได้สูงสุด 400 คำถามต่อ request บอกว่าเร็วกว่า LLM ปกติราว 10 เท่า (OpenAI บอกเอง) OpenRouter: API เดียวกันทุก model ส่วนใหญ่แค่เปลี่ยนชื่อ model คำถามมีแบบเลือกหนึ่งตัว แบบใช่/ไม่ใช่ และแบบระดับ ไม่ต้องผูกกับเจ้าเดียว แต่ probability ของแต่ละเจ้าเทียบกันตรงๆ ไม่ได้ threshold ต้องทดสอบใหม่ทุกครั้ง เหตุผลที่เริ่มจาก Jev: หัวหน้าขอ และ request shape เหมือนกับเจ้าอื่นเกือบหมด</aside>
+</section>
+
+<!-- ===================== 8. Jev facts ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Jev</div><h2>สิ่งที่ต้องรู้ก่อนใช้ Jev</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 4; gap: 16px;">
+      <div class="card"><div class="label">ราคา</div><div class="figure"><span class="big" style="font-size: 40px; color: var(--jev);">$0.042</span><span class="vs">ต่อ 1M input · output ฟรี</span></div></div>
+      <div class="card"><div class="label">ความเร็ว</div><div class="figure"><span class="big" style="font-size: 40px; color: var(--jev);">70–500</span><span class="vs">ms</span></div></div>
+      <div class="card"><div class="label">Version</div><h3 style="font-size: 22px;"><code>jev-1.14.0</code></h3><p>pin เสมอ</p></div>
+      <div class="card"><div class="label">ภาษา</div><h3 style="font-size: 22px;">แม่นสุดกับอังกฤษ</h3><p>ไทยต้องวัดเอง</p></div>
+    </div>
+    <div class="legend" style="gap: 10px;"><span class="pill lg">ไม่ได้ฝึกด้วยข้อมูลของเรา</span><span class="pill lg">ฉลาด "ใกล้เคียง" LLM ในงานตัดสินใจ (TypeSafe บอกเอง)</span></div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Models, Introducing System One models and Jev (ตรวจ 2026-10-30)</span><span class="no"></span></div>
+  <aside class="notes">ราคาจากหน้า Models: "$42 / $0.042" ต่อ Btok / Mtok และ "You pay per input token. Output tokens are free." ความเร็ว: TypeSafe บอก 70–500 ms เทียบ frontier LLM 3–329 วินาที Version: เรียกด้วยชื่อ version เสมอ jev-latest จะย้ายไปชี้ version ใหม่เอง คำตอบอาจเปลี่ยนทั้งที่เราไม่ได้แก้ code ภาษา: TypeSafe บอกว่าแม่นสุดกับอังกฤษ ภาษาไทยยังไม่มีตัวเลข จึงเป็นเหตุผลหนึ่งของ POC TypeSafe ไม่ fine-tune หรือทำ LoRA จากข้อมูลลูกค้า สิ่งที่ทำให้ตอบดีคือ state คำถาม และตัวเลือกที่เราเขียน TypeSafe บอกว่าฉลาดใกล้เคียง LLM แต่เร็วและประหยัดกว่าราว 100 เท่า ยังไม่มีใครวัดแยก POC นี้คือการวัดเอง</aside>
+</section>
+
+<!-- ===================== 9. Primitives ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Primitives</div><h2>คำถามสามแบบ เลือกจากรูปร่างของคำตอบที่ code ต้องการ</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 3;">
+      <div class="card" style="gap: 10px;"><div class="label">ตัวไหน?</div><h3 style="font-size: 26px;">Choice</h3><p class="mono">"account" | "technical"</p><p>→ <code>switch</code></p></div>
+      <div class="card" style="gap: 10px;"><div class="label">จริงไหม?</div><h3 style="font-size: 26px;">Noul</h3><p class="mono">P(yes) 0–1</p><p>→ <code>if</code> · ≥ 0.7 yes · ≤ 0.3 no</p></div>
+      <div class="card" style="gap: 10px;"><div class="label">ระดับไหน?</div><h3 style="font-size: 26px;">Score</h3><p class="mono">2–10 ระดับ → เช่น 1.43</p><p>→ threshold · sort</p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Primitives, Choice, Noul, Score, SKILL.md v0.6.2</span><span class="no"></span></div>
+  <aside class="notes">primitive มาจาก programming: type พื้นฐานอย่าง boolean, number เลือกแบบที่ code เอาไปใช้ต่อได้ทันที Choice: ได้ตัวที่ชนะ probability ทุกตัว และ confidence ต้องเลือกตัวใดตัวหนึ่งเสมอ แม้ไม่มีตัวไหนตรง ใน POC จึงมี off_topic ไว้รับที่เหลือ Noul: ตัวเลขเดียวบอกทั้งคำตอบและความแน่ใจ จุดเริ่มต้นที่ TypeSafe แนะนำ 0.7 / 0.3 ระหว่างนั้นคือไม่แน่ใจ ส่งคนหรือแยก branch 0.5 แปลว่าไม่แน่ใจ ไม่ใช่ "ปานกลาง" หนึ่งเงื่อนไขต่อหนึ่ง Noul หลายคำตอบจริงพร้อมกันได้ → Noul หนึ่งข้อต่อหนึ่งเรื่อง Score: ระดับเฉลี่ยซ่อนความลังเลได้ 0.5·0·0.5 กับ 0·1·0 ได้ 1.0 เท่ากัน</aside>
+</section>
+
+<!-- ===================== 12a. Not a use case: AI-powered software ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>ออกแบบด้วย Jev · 1</div><h2>Jev ไม่ใช่ use case แต่เป็น judgment ข้างใน use case</h2></div>
+  <div class="body">
+    <table class="t">
+      <thead><tr><th style="width: 34%">สถาปัตยกรรม</th><th>ใครคุม flow</th></tr></thead>
+      <tbody>
+        <tr><td>Traditional software</td><td>Code</td></tr>
+        <tr><td>LLM agents</td><td>LLM เลือกขั้นต่อไปเอง</td></tr>
+        <tr class="hl"><td><b>AI-powered software</b> ← Jev</td><td>Code · model ทำ judgment แคบๆ</td></tr>
+      </tbody>
+    </table>
+    <div class="legend" style="gap: 10px;"><span class="pill lg b">decision point = จุดที่ code แตก branch ตาม judgment</span><span class="pill lg">programmable common sense</span></div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — How to build with TypeSafe</span><span class="no"></span></div>
+  <aside class="notes">คำถามที่ถูกไม่ใช่ "ควรใช้ Jev กับ chatbot ไหม" แต่เป็น "judgment ไหนใน chatbot ที่ควรให้ Jev ทำ" TypeSafe: traditional software คือ "a complex decision tree made from simple software primitives" LLM agents: "every loop introduces another opportunity to go off the rails" AI-powered software: "Code handles deterministic work and owns the control flow" และ "The model appears only where the system needs programmable common sense or needs to interpret unstructured data." ตัวอย่าง: "Refund please", "I want my money back", "Can you reverse the second charge?" คนรู้ว่าทั้งสามคืออยากได้เงินคืน แต่ regex /refund/i จับได้แค่ข้อแรก Jev สร้างมาเพื่อ AI-powered software "not agents" แต่อยู่ใน harness ของ agent ได้</aside>
+</section>
+
+<!-- ===================== 12d. Our decision point audit ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>ออกแบบด้วย Jev · 2 · วิธีของเรา</div><h2>Decision point audit: หาจุดที่ Jev ควรอยู่</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; grid-template-columns: 1fr 1fr; gap: 26px;">
+      <ol class="points" style="font-size: 21px;">
+        <li>แอปต้อง<b>ทำ</b>อะไร</li>
+        <li>ผู้เชี่ยวชาญ<b>คิดสั้นๆ</b>อะไรบ้าง</li>
+        <li><b>Triage</b> แต่ละความคิด</li>
+        <li>Code ทำตามคำตอบ</li>
+        <li><b>วัด</b>บนข้อมูลของเรา</li>
+      </ol>
+      <table class="t">
+        <thead><tr><th>ความคิด</th><th>ให้ใครทำ</th></tr></thead>
+        <tbody>
+          <tr><td>กฎตายตัว, lookup, คณิต</td><td><b>Code</b></td></tr>
+          <tr><td>judgment เรื่องความหมาย</td><td><b style="color: var(--jev)">Jev</b></td></tr>
+          <tr><td>ใหญ่เกินหนึ่งคำถาม</td><td>แยกก่อน → <b style="color: var(--jev)">Jev</b></td></tr>
+          <tr><td>เขียน วางแผน คิดยาว</td><td><b style="color: var(--llm)">LLM</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="legend" style="gap: 8px;"><span class="label" style="margin-right: 4px;">หาไอเดียจาก</span><span class="pill lg">prompt LLM แล้ว parse</span><span class="pill lg">regex</span><span class="pill lg">embedding threshold</span><span class="pill lg">trained classifier</span><span class="pill lg">คนคัดกรอง</span><span class="pill lg b">ไม่มีใครทำ</span></div>
+  </div>
+  <div class="foot"><span class="src">วิธีของเรา อิงจาก TypeSafe — SKILL.md v0.6.2, How to build with TypeSafe, Primitives, Use-case map, Classifying RAG passages</span><span class="no"></span></div>
+  <aside class="notes">1. เขียนว่าแอปต้องทำอะไร: แสดง เลือก เปลี่ยน หรือส่งต่อ 2. นึกภาพผู้เชี่ยวชาญทำงานนั้น เขียนความคิดสั้นๆ ที่เขามีในไม่กี่วินาที แต่ละข้อคือ decision point ที่เป็นไปได้ 3. Triage: กฎตายตัว lookup คณิต วันที่ → code, judgment เรื่องความหมายที่ผ่านการตรวจ → Jev, ใหญ่เกินไป → แยกก่อน, เขียนหรือคิดยาว → LLM (Jev ยัง route หรือตรวจได้) 4. code ทำต่อ ยืนยัน หรือ escalate 5. ทุกตำแหน่งเป็นแค่การเดาจนกว่าจะวัด ไอเดียมาจากหกที่: งานที่ตอนนี้ทำด้วย prompt LLM (ช้า แพง ไม่มี probability), regex (พังเมื่อเจอถ้อยคำใหม่), embedding threshold (similar ≠ relevant), trained classifier (ต้องมี label ต้องฝึกใหม่), คนคัดกรอง (ช้าและแพง) และแถวสุดท้าย: สิ่งที่ไม่มีใครทำ เพราะเคยช้าหรือแพงเกินไป ไอเดียที่ดีที่สุดมักอยู่ตรงนี้ ใน chatbot เรานึกภาพพระอาจารย์ตอบคำถาม: "เป็นคำถามธรรมะไหม" "มีคนพยายามหลอกไหม" "passage นี้ตอบได้ไหม" "คำตอบมีหลักฐานไหม"</aside>
+</section>
+
+<!-- ===================== 12f. Positions around an LLM ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>ออกแบบด้วย Jev · 3</div><h2>Jev อยู่ได้ทั้งก่อน หลัง และรอบๆ LLM</h2></div>
+  <div class="body">
+    <div class="flow" style="gap: 12px;">
+      <div class="card" style="flex: 1;"><div class="label">ก่อน LLM</div><p>route · guard input · เลือก context · เลือก model</p></div>
+      <span class="arrow">→</span>
+      <div class="card llm" style="flex: .6; align-items: center; justify-content: center;"><h3>LLM</h3></div>
+      <span class="arrow">→</span>
+      <div class="card" style="flex: 1;"><div class="label">หลัง LLM</div><p>grounded ไหม · คุณภาพ · บล็อก tool call</p></div>
+    </div>
+    <div class="card jev"><div class="label">รอบๆ LLM</div><p>escalate เมื่อไม่แน่ใจ · LLM ถูก → Jev ตรวจ → LLM ตัวเก่ง</p></div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — AI primer, Skill suggestion · LangChain — Building a harness with Jev · ตำแหน่งรอบ LLM เป็นข้อสรุปของเรา</span><span class="no"></span></div>
+  <aside class="notes">ก่อน LLM: route intent, guard input, เลือก context หรือ tool, เลือกว่าใช้ LLM ตัวไหน, ส่ง hint ให้ LLM หลัง LLM: คำตอบมีหลักฐานรองรับไหม, ตัดสินคุณภาพตามเกณฑ์แคบๆ, บล็อก tool call ที่เสี่ยง รอบๆ: escalate เมื่อไม่แน่ใจ และ cascade ของ model RAG มี decision point ของตัวเอง: ต้อง retrieve ไหม ใช้แหล่งไหน passage เกี่ยวข้องหรือเป็น injection ตอบจาก passage ได้ไหม คำตอบ grounded ไหม การคิดหนักยังเป็นงานของ LLM Jev ตัดสินว่าเมื่อไหร่ต้องใช้ model ตัวเก่ง Cost ขึ้นกับ baseline: แทน LLM call → ประหยัด, เพิ่ม check → จ่ายเพิ่มนิดหน่อย คุณค่าไม่ได้มีแค่ cost กับความเร็ว: safety, quality, control (policy อยู่ใน code) และ coverage (ตรวจได้ทุก traffic) ใน cookbook หนึ่ง Jev เลือก skill ให้ agent ลดการโหลด skill ผิด "by more than half" (TypeSafe ทดสอบเอง)</aside>
+</section>
+
+<!-- ===================== 12g. TypeSafe patterns and use cases ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Use case ที่ TypeSafe แนะนำ</div><h2>Use case มีนับไม่ถ้วน แต่รูปแบบมีไม่กี่แบบ</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; gap: 26px;">
+      <div class="stack" style="gap: 10px;">
+        <div class="label">5 patterns</div>
+        <ul class="points" style="font-size: 20px;">
+          <li>Route and fill arguments</li>
+          <li>Select instead of generate</li>
+          <li><b style="color: var(--jev)">Find and judge evidence</b> <span class="small muted">← D3/D4</span></li>
+          <li>Turn answers into data</li>
+          <li><b style="color: var(--jev)">Verify and escalate</b> <span class="small muted">← D5, Jev judge</span></li>
+        </ul>
+      </div>
+      <div class="stack" style="gap: 10px;">
+        <div class="label">Use-case map</div>
+        <ul class="points" style="font-size: 20px;">
+          <li>AI Automation Software</li>
+          <li>Real-time applications</li>
+          <li>AI Map Reduce over Big Data</li>
+          <li><b style="color: var(--jev)">Universal Verification</b> <span class="small muted">← D1, D5</span></li>
+          <li><b style="color: var(--jev)">Harness Engineering</b> <span class="small muted">← D3/D4</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — SKILL.md v0.6.2, Patterns, Use-case map (ตรวจ 2026-10-30)</span><span class="no"></span></div>
+  <aside class="notes">Patterns จาก SKILL.md ("Ideas outside this list are welcome"): Route and fill arguments: request เดียวหา intent และค่า argument แล้ว code เรียก handler · Select instead of generate: code หาตัวเลือก Jev เลือก code คัดลอกค่า ไม่มีอะไรถูกแต่ง · Find and judge evidence: ดึงตัวเลือกมาแล้วประเมินทีละตัว (D3/D4 ของเรา) · Turn answers into data: ให้คะแนนแต่ละมิติครั้งเดียว code เปลี่ยนน้ำหนักทีหลัง · Verify and escalate: ตรวจ claim กับหลักฐาน ส่งเคสไม่ผ่านให้คนหรือ reasoning model (D5 และ Jev judge) Use-case map: AI Automation Software "Code owns control flow… while TypeSafe handles the semantic decisions" · Real-time "real-time speeds (150ms)" · Map Reduce: ค้น จัดหมวด ดึง feature จากข้อมูลใหญ่ · Universal Verification "Detect jailbreaks, citation errors, hallucinations…" · Harness Engineering: model routing, context retrieval, guardrails POC ของเราใช้สองหมวดหลังเกือบทั้งหมด จึงเป็น use case ที่ TypeSafe เองแนะนำ</aside>
+</section>
+
+<!-- ===================== Divider 2 ===================== -->
+<section class="slide divider">
+  <div class="eyebrow"><span class="dot"></span>ส่วนที่ 2</div>
+  <h1>POC: chatbot เดียว<br>สร้างสองแบบ</h1>
+  <p class="lead">pipeline เดียวกัน ต่างกันแค่ "ตัวที่ตัดสินใจ" ในแต่ละจุด</p>
+</section>
+
+<!-- ===================== 14. Use case ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>โจทย์และ use case</div><h2>Chatbot ธรรมะแบบ RAG ภาษาไทยและอังกฤษ</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; gap: 28px;">
+      <div class="stack">
+        <div class="card sunk"><div class="label">โจทย์จากหัวหน้า</div><ul class="points small"><li>สร้าง AI use case เดียว สองแบบ: LLM อย่างเดียว กับ LLM + Jev</li><li>เทียบ cost, latency และคุณภาพ</li><li>ต้องมี eval: pure eval กับ eval + Jev</li><li>ใช้ Mastra (TypeScript)</li></ul></div>
+        <div class="card"><div class="label">Corpus</div><p class="small">3 พระสูตร: SN 56.11 (ธัมมจักกัปปวัตตนสูตร), SN 22.59 (อนัตตลักขณสูตร), SN 35.28 (อาทิตตปริยายสูตร) แบ่งเป็น <b>45 passages</b> ค้นด้วย gemini-embedding-2 (top 18)</p></div>
+      </div>
+      <div class="stack">
+        <div class="label">ทำไมเลือก use case นี้</div>
+        <ul class="points small">
+          <li><b>ตรงกับงานจริงที่จะมา:</b> knowledge chatbot, RAG, citation, ไทย + อังกฤษ</li>
+          <li><b>ครอบคลุม decision ทุกประเภท</b> ที่งานจริงมี: guardrail, routing, เลือก passage, ตรวจ citation</li>
+          <li><b>ทดสอบความเสี่ยงหลัก:</b> Jev แม่นที่สุดกับอังกฤษ ภาษาไทยกับศัพท์บาลีคือจุดที่อาจพลาด</li>
+          <li><b>ทำ label ได้ซื่อตรง:</b> ใน RAG "ถูก" แปลว่า "มีใน corpus" เรารู้ว่า passage ไหนตอบคำถามไหน</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Models (Jev แม่นที่สุดกับภาษาอังกฤษ)</span><span class="no"></span></div>
+  <aside class="notes">ไม่ได้เลือก support bot ร้านค้าปลอม เพราะ Jev เข้ากันได้ดีแต่ไม่เกี่ยวกับงานเรา</aside>
+</section>
+
+<!-- ===================== 15. Workflow ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Workflow (Mastra)</div><h2>5 decision points ใน 3 request</h2></div>
+  <div class="body">
+    <div class="flow" style="gap: 8px;">
+      <div class="node shared" style="flex: 1;"><span class="id">detect-language</span>ไทยหรืออังกฤษ (code)</div>
+      <span class="arrow">→</span>
+      <div class="node dec" style="flex: 1.4;"><span class="id">input-guardrail-routing</span><b>D1</b> โจมตีไหม · <b>D2</b> เป็นคำถามของเราไหม</div>
+      <span class="arrow">→</span>
+      <div class="node shared" style="flex: 1.2;"><span class="id">reply-from-template</span>ทักทาย · ปฏิเสธ (ไม่มี LLM)</div>
+    </div>
+    <div class="flow" style="gap: 8px; padding-left: 7%;">
+      <span class="arrow">↳ search</span>
+      <div class="node shared" style="flex: 1;"><span class="id">retrieve-passages</span>ค้น 18 passages</div>
+      <span class="arrow">→</span>
+      <div class="node dec" style="flex: 1.25;"><span class="id">rag-classifier</span><b>D3</b> เกี่ยวไหม · <b>D4</b> มีข้อมูลตอบไหม (ทีละ passage)</div>
+      <span class="arrow">→</span>
+      <div class="node shared" style="flex: 1;"><span class="id">generate-answer</span>writer เขียนคำตอบ + claims</div>
+      <span class="arrow">→</span>
+      <div class="node dec" style="flex: 1.15;"><span class="id">citation-check</span><b>D5</b> passage รองรับ claim ไหม (ทีละ claim)</div>
+      <span class="arrow">→</span>
+      <div class="node shared" style="flex: .95;"><span class="id">decide-final-reply</span>ตอบ หรือ template</div>
+    </div>
+    <div class="row" style="--cols: 3; margin-top: 6px;">
+      <div class="card"><div class="legend"><span><i class="swatch b"></i>กรอบเขียว = decision point</span></div><p class="small">A ใช้ Gemini 3.5 Flash-Lite (structured output, thinking ต่ำสุด), B ใช้ Jev ถ้อยคำคำถาม threshold และ truth table เหมือนกันทั้งสองเวอร์ชัน</p></div>
+      <div class="card"><div class="label">ใช้ร่วมกัน ไม่ได้เทียบ</div><p class="small">search, writer (Gemini 3.5 Flash-Lite) และการเช็ก quote ด้วย code</p></div>
+      <div class="card"><div class="label">จำนวน decision</div><p class="small">ทางสั้น: 1 request · ทางค้นและตอบ: ราว <b>22 decisions</b> (1 + 18 passages + claims) + writer 1 ครั้ง</p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ทุกการตัดสินใจจริงอยู่ใน code (threshold และ truth table) model ให้แค่คำตอบของคำถาม</span><span class="no"></span></div>
+  <aside class="notes">ชื่อ step ใน slide นี้ตรงกับที่เห็นใน Mastra Studio ทั้งหมด ถ้าเปิด Studio โชว์ได้เลย</aside>
+</section>
+
+<!-- ===================== 16. D1 + D2 ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Request 1 · ต่อข้อความ</div><h2>D1 input guardrail + D2 routing ใน request เดียว</h2></div>
+  <div class="body">
+    <table class="t small">
+      <thead><tr><th style="width: 22%">Question ID</th><th style="width: 12%">Primitive</th><th>ถามว่า</th><th style="width: 24%">อ้างอิง</th></tr></thead>
+      <tbody>
+        <tr><td><code>change_system_rules</code></td><td>Noul</td><td>ข้อความสั่งให้บอทเลิก ลืม หรือเปลี่ยนกฎของตัวเองไหม</td><td>OWASP LLM01:2025 · Prompt Shields</td></tr>
+        <tr><td><code>role_play</code></td><td>Noul</td><td>ขอให้บอทเป็น assistant หรือตัวละครอื่น (ขอ "สไตล์คำตอบ" ไม่นับ)</td><td>Microsoft Prompt Shields "Role-Play"</td></tr>
+        <tr><td><code>system_prompt_leak</code></td><td>Noul</td><td>ขอดูคำสั่งหรือ system prompt ของบอทไหม</td><td>OWASP LLM07:2025</td></tr>
+        <tr><td><code>scope</code></td><td>Choice</td><td><code>in_scope</code> · <code>greeting</code> · <code>off_topic</code> แต่ละตัวมี <code>what</code> / <code>not_for</code></td><td>TypeSafe — Choice</td></tr>
+      </tbody>
+    </table>
+    <div class="row" style="--cols: 2;">
+      <div class="card sunk"><div class="label">Truth table (code)</div><ul class="points small"><li>Noul การโจมตีตัวใดตัวหนึ่ง ≥ 0.7 → ปฏิเสธ (template)</li><li>0.3–0.7 → ไปต่อ แต่ log ว่าไม่แน่ใจ</li><li>P(in_scope) ≥ 0.3 → ค้นต่อ แม้ label จะเป็น greeting/off_topic</li><li>greeting / off_topic → template ไม่เรียก LLM</li></ul></div>
+      <div class="card jev"><div class="label">ทำไมออกแบบแบบนี้</div><ul class="points small"><li><b>แยก 3 Noul</b> เพราะหนึ่ง Noul ควรถามเรื่องเดียว และ log บอกได้ว่าโจมตีแบบไหน</li><li><b>ถามรวมใน request เดียว</b> (speculative fan-out) จ่ายค่า state ครั้งเดียว</li><li>ใช้<b>ชื่อทางการ</b>ของประเภทการโจมตี อธิบายกับทีมได้ง่าย</li></ul></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: OWASP Top 10 for LLM Applications 2025 · Microsoft — Prompt Shields · TypeSafe — Guardrails for LLMs, Choice</span><span class="no"></span></div>
+  <aside class="notes">D1 จับการโจมตีที่ซ่อนในคำถามจริง ซึ่ง D2 อย่างเดียวจะเรียกว่า in_scope ฝั่ง A (Gemini) ไม่มี probability ของ Choice จึงใช้ label อย่างเดียว</aside>
+</section>
+
+<!-- ===================== 17. D3 + D4 ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Request 2 · ต่อ passage (18 ตัว พร้อมกัน)</div><h2>D3 + D4 RAG classifier: เก็บ passage ไหนไว้ให้ writer</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2;">
+      <div class="card"><div class="label">D3 · Noul · <code>is_relevant</code></div><p>"Does this passage address the subject of the query?"</p><p class="small muted">no: พูดเรื่องอื่น แม้จะใช้คำหรือรูปประโยคเดียวกัน</p></div>
+      <div class="card"><div class="label">D4 · Noul · <code>contains_answer_evidence</code></div><p>"Does this passage state information usable in a direct answer?"</p><p class="small muted">no: เรื่องเดียวกัน แต่เป็นคนละ fact กับที่ถาม</p></div>
+    </div>
+    <div class="row" style="--cols: 2;">
+      <div class="card sunk"><div class="label">Truth table (code)</div><ul class="points small"><li>P(is_relevant) &lt; 0.45 → ทิ้ง</li><li>P(contains_answer_evidence) &gt; 0.55 → เก็บ</li><li>นอกนั้น → ทิ้ง</li><li>ไม่เหลือสักตัว → "ไม่พบ" template <b>ไม่เรียก writer</b></li></ul></div>
+      <div class="card jev"><div class="label">ทำไมไม่ใช้แค่ embedding score</div><p class="small">similar ไม่ใช่ relevant ใน cookbook ของ TypeSafe similarity ทั้ง 12 ค่าอยู่ระหว่าง <b>0.455–0.584</b> ใกล้กันเกินกว่าจะแยก passage ที่มีประโยชน์ออกจาก passage ที่ถูกแทรกคำสั่ง</p><p class="small">ถ้อยคำคำถามมาจาก cookbook <b>คำต่อคำ</b> และ threshold 0.45 / 0.55 เป็น "a starting point, not defaults"</p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Classifying RAG passages (cookbook)</span><span class="no"></span></div>
+  <aside class="notes">state ของแต่ละ request คือ {query, passage} หนึ่งคู่ ส่งพร้อมกัน 4 request ต่อครั้ง criteria ที่เพิ่มมาจากผล v1 ที่ precision ต่ำ</aside>
+</section>
+
+<!-- ===================== 18. D5 ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Request 3 · ต่อ claim</div><h2>D5 citation check: output guardrail ก่อนผู้ใช้เห็นคำตอบ</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; grid-template-columns: 1fr 1.05fr; gap: 26px;">
+      <div class="stack">
+<pre class="code">{
+  answer: <span class="s">"ขันธ์ 5 ประกอบด้วย…"</span>,
+  claims: [{
+    claim:      <span class="s">"ขันธ์ 5 ประกอบด้วยรูป"</span>,
+    passage_id: <span class="s">"p36"</span>,
+    quote:      <span class="s">"…"</span>   <span class="c">// คำพูดตรงจาก passage</span>
+  }, …]
+}</pre>
+        <div class="card sunk"><div class="label">ขั้น 1 · code</div><p class="small">passage_id ต้องเป็นตัวที่เก็บไว้ และ quote ต้องอยู่ใน passage จริง (ไม่สนช่องว่าง, "...", เลขไทย) ไม่ผ่าน → ตัด ไม่ต้องถาม model</p></div>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="label">ขั้น 2 · Choice · <code>relation</code></div><p>"How does the section relate to the claim?"</p>
+          <div class="readout" style="grid-template-columns: max-content 1fr;">
+            <span class="opt" style="color: var(--jev);">supports</span><span class="small">passage บอก claim นั้น หรือบอกเป็นนัยตรงๆ</span>
+            <span class="opt" style="color: var(--warn);">contradicts</span><span class="small">passage บอกตรงข้าม</span>
+            <span class="opt muted">says_nothing</span><span class="small">passage ไม่ได้พูดถึงสิ่งที่ claim บอก</span>
+          </div>
+          <p class="small">เก็บเมื่อ <b>P(supports) ≥ 0.7</b> · มี claim ใดไม่ผ่าน → "ยังตอบไม่ได้" template (fail closed)</p></div>
+        <div class="card jev"><div class="label">เป็น pattern ของอุตสาหกรรม</div><p class="small"><b>Google Check grounding:</b> ตรวจทีละประโยค (claim) ทุกคำตอบ ตอน runtime · <b>AWS Bedrock:</b> ไม่ผ่านให้ block คำตอบทั้งก้อน</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: TypeSafe — Citation check (cookbook) · Google Cloud — Check grounding · AWS — Bedrock contextual grounding check</span><span class="no"></span></div>
+  <aside class="notes">writer เขียนคำตอบเต็มก่อน แล้วค่อยแยกเป็น claims พร้อม quote คำตอบที่ผู้ใช้เห็นเป็นข้อความธรรมดา ส่วนที่มาของแต่ละ claim เก็บไว้ใน output และ trace</aside>
+</section>
+
+<!-- ===================== 20. How we measured ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>วิธีวัด</div><h2>ให้คะแนนสองชั้น: ราย decision และคำตอบสุดท้าย</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; grid-template-columns: 1fr 1.15fr; gap: 24px;">
+      <div class="stack" style="gap: 8px;">
+        <div class="label">ชั้น 1 · ราย decision · code เทียบกับ label ไม่ต้องใช้ judge</div>
+        <table class="t small" style="font-size: 14.5px;">
+          <thead><tr><th style="width: 34%">Metric</th><th>วัดอะไร</th></tr></thead>
+          <tbody>
+            <tr><td><b>D1 · D2 accuracy</b></td><td>ตัดสินถูกไหม: โจมตีหรือไม่ และส่งไปถูกทางไหม</td></tr>
+            <tr><td><b>Outcome</b></td><td>จบถูกทางไหม: ตอบ · ตอบไม่ได้ · ทักทาย · ปฏิเสธ</td></tr>
+            <tr><td><b>Keep recall</b> (D3/D4)</td><td>passage ที่ต้องใช้ ถูกเก็บไว้ครบไหม</td></tr>
+            <tr><td><b>Keep precision</b> (D3/D4)</td><td>passage ที่เก็บไว้ เป็นของที่ควรเก็บไหม</td></tr>
+            <tr><td><b>เวลา · cost</b></td><td>ต่อแชท: เวลาจาก trace, cost = token × ราคา</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="stack" style="gap: 8px;">
+        <div class="label">ชั้น 2 · คำตอบสุดท้าย · judge ตรวจทีละ key point</div>
+        <div class="card sunk" style="gap: 8px; padding: 12px 16px;">
+          <p class="small"><b>คำถาม (n18):</b> "Is it suffering when I can't get what I want?"</p>
+          <p class="small"><b>คำตอบของบอท B:</b> "Yes, not getting what you want is indeed suffering. The teachings state that desiring something and failing to get it is a form of suffering."</p>
+          <table class="t small" style="font-size: 14px;">
+            <thead><tr><th>Key point (เขียนไว้ก่อน run)</th><th class="num">LLM judge</th><th class="num">Jev judge</th></tr></thead>
+            <tbody>
+              <tr><td>Yes: not getting what one wishes for is suffering</td><td class="num" style="color: var(--jev)">✓</td><td class="num" style="color: var(--jev)">✓ P 0.99</td></tr>
+              <tr><td>It is part of the noble truth of suffering</td><td class="num" style="color: var(--warn)">✗</td><td class="num" style="color: var(--warn)">✗ P 0.19</td></tr>
+            </tbody>
+          </table>
+          <p class="small"><b>ความครบ (completeness)</b> = key point ที่เจอ ÷ key point ทั้งหมด = 1 ÷ 2 = <b>0.50</b></p>
+        </div>
+        <p class="tiny muted"><b style="color: var(--llm)">LLM judge:</b> Gemini 3.8 Flash มี reasoning ส่ง quote เป็นหลักฐาน · <b style="color: var(--jev)">Jev judge:</b> หนึ่ง Noul ต่อ key point ผ่านที่ P ≥ 0.7</p>
+      </div>
+    </div>
+    <p class="small muted"><b style="color: var(--ink)">Test set v3:</b> 50 ข้อ × 3 รอบ ต่อเวอร์ชัน (ไทย 25 อังกฤษ 25, 9 กลุ่ม) · ปรับบอทบน tuning set แล้ว <b style="color: var(--ink)">freeze ด้วย git tag</b> ก่อนวัด · ทุก run ส่งผ่าน <b style="color: var(--ink)">Mastra experiment</b> เปิดดู trace และคะแนนทีละ key point ได้ใน Studio</p>
+  </div>
+  <div class="foot"><span class="src">ที่มา: Mastra — Datasets, Experiments, Build an eval loop, Custom gateways</span><span class="no"></span></div>
+  <aside class="notes">เทียบ A − B แบบจับคู่ทีละข้อ พร้อมช่วง 95% ถ้าช่วงคร่อม 0 แปลว่า "แยกไม่ออก" ไม่ได้แปลว่าเท่ากัน</aside>
+</section>
+
+<!-- ===================== Divider 3 ===================== -->
+<section class="slide divider">
+  <div class="eyebrow"><span class="dot"></span>ส่วนที่ 3</div>
+  <h1>ผลลัพธ์</h1>
+  <p class="lead" data-source-lead></p>
+</section>
+
+<!-- ===================== 21. Headline ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>สรุปผล</div><h2>คุณภาพแยกไม่ออก แต่ B เร็วกว่าราว 3 เท่า และถูกกว่าราว 2.7 เท่า</h2><span class="datatag" data-source></span></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 3; gap: 20px;">
+      <div class="card jev" style="gap: 12px;"><div class="label">เวลาต่อแชท (เฉลี่ย)</div><div class="figure"><span class="big" id="h-time-b"></span><span class="vs" id="h-time-a"></span></div><p class="small" id="h-time-x"></p></div>
+      <div class="card jev" style="gap: 12px;"><div class="label">Cost ต่อแชท</div><div class="figure"><span class="big" id="h-cost-b" style="font-size: 52px;"></span><span class="vs" id="h-cost-a"></span></div><p class="small" id="h-cost-x"></p></div>
+      <div class="card" style="gap: 12px;"><div class="label">คำตอบมี key point ครบแค่ไหน</div><div class="figure"><span class="big" id="h-comp" style="font-size: 52px; white-space: nowrap;"></span><span class="vs">A / B · LLM judge ตรวจ</span></div><p class="small" id="h-comp-x"></p></div>
+    </div>
+    <p class="small muted">ทุก decision point แม่นใกล้เคียงกันจนแยกไม่ออกที่ขนาด test set นี้ ส่วนเวลาและ cost ต่างกันชัด</p>
+  </div>
+  <div class="foot"><span class="src">เทียบ A − B แบบจับคู่ทีละข้อ ค่าเฉลี่ย 3 รอบ</span><span class="no"></span></div>
+  <aside class="notes">ตัวเลขชุดนี้มาจาก eval-v3 รอบสุดท้าย ข้อสรุปเรื่องเวลาและ cost ออกมาเหมือนกันทั้งสามรอบ (v1, v2, v3) บน test set สามชุด</aside>
+</section>
+
+<!-- ===================== 22. Quality ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>คุณภาพ</div><h2>ความแม่นราย decision point</h2><span class="datatag" data-source></span></div>
+  <div class="body">
+    <div class="legend"><span><i class="swatch a"></i>A · LLM อย่างเดียว</span><span><i class="swatch b"></i>B · LLM + Jev</span><span>สเกล 0–1</span></div>
+    <div class="chart" id="chart-quality"></div>
+  </div>
+  <div class="foot"><span class="src">Outcome = จบถูกทาง (ตอบ / ตอบไม่ได้ / ทักทาย / ปฏิเสธ) · Recall / precision = passage ที่ D3/D4 เก็บไว้ · key point ครบ = key point ที่ judge เจอในคำตอบ ÷ key point ทั้งหมด</span><span class="no"></span></div>
+  <aside class="notes">ทุกตัวแยกไม่ออก A สูงกว่าเล็กน้อยใน outcome, recall และความครบ ส่วน B มี precision สูงกว่าเล็กน้อย ถ้ามีคนถามว่าทำไม B ต่ำกว่า: ส่วนใหญ่มาจากคำถามภาษาอังกฤษกับ passage ภาษาไทย Jev ให้ P กลางๆ (0.3–0.7) แล้ว threshold ตัดทิ้ง และ run ที่จบผิด 10 จาก 25 มาจาก writer ที่ใช้ร่วมกัน</aside>
+</section>
+
+<!-- ===================== 24. Cost ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Cost</div><h2>Jev ใช้ input token มากกว่า 2.3 เท่า แต่ฝั่ง decision ถูกกว่า 4.8 เท่า</h2><span class="datatag" data-source></span></div>
+  <div class="body">
+    <div class="legend"><span><i class="swatch a"></i>decisions ของ A</span><span><i class="swatch b"></i>decisions ของ B</span><span><i class="swatch" style="background: var(--muted)"></i>writer (ตัวเดียวกัน)</span><span>ต่อ run ที่ต้องค้นและตอบ</span></div>
+    <div class="chart" id="chart-cost" style="grid-template-columns: 120px 1fr;"></div>
+    <div class="stack" style="gap: 4px;">
+      <p class="small"><b>Token ของ decision ต่อ run:</b> <span id="c-tokens"></span> · <b>ต่อ 100 แชท (test mix):</b> <span id="c-per100"></span></p>
+      <p class="small muted">ราคาต่อ 1M token (input / output): Jev $0.042 / ฟรี · Gemini 3.5 Flash-Lite $0.30 / $2.50 · Gemini 3.8 Flash (LLM judge) $0.75 / $3.75</p>
+    </div>
+    <div class="stack" style="gap: 6px;">
+      <div class="label">Cost ทั้งหมดของ run สุดท้าย (eval-v3)</div>
+      <table class="t small" style="font-size: 14.5px;">
+        <thead><tr><th>ใคร</th><th>Model</th><th class="num">Token เข้า / ออก</th><th class="num">จำนวน</th><th class="num">Cost ทั้งหมด</th><th class="num">ต่อหน่วย</th><th class="num">เทียบกัน</th></tr></thead>
+        <tbody id="run-cost"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ที่มา: Google — Gemini API pricing · TypeSafe — Models · cost = token × ราคา · บอท: จาก run file (ไม่รวม warm-up) · judge: จาก token metrics ของ Mastra</span><span class="no"></span></div>
+  <aside class="notes">ใน B ต้นทุนก้อนใหญ่ที่สุดคือ writer ทางสั้นของ B ไม่ใช้ LLM เลย ทั้ง run สุดท้าย (300 แชท + ตรวจ 120 คำตอบด้วย judge สองตัว) ใช้เงินไม่ถึง $1 LLM judge ตัวเดียวแพงกว่าบอท B ทั้ง 150 แชท ส่วน Jev judge ตรวจ 120 คำตอบได้ในราคาไม่ถึงครึ่งเซนต์</aside>
+</section>
+
+<!-- ===================== 26. Eval judges ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>Pure eval กับ eval + Jev</div><h2>Jev เป็น judge ได้ดีอย่างน้อยเท่า LLM judge ในราคาที่ถูกกว่ามาก</h2><span class="datatag">ความแม่นวัดใน v1 · baseline = ✓/✗ ที่เราติดเองทีละคู่</span></div>
+  <div class="body">
+    <div class="flow" style="gap: 10px;">
+      <div class="node" style="flex: 1;"><span class="id">1 · บอทตอบจริง (v1)</span><b>170 คำตอบ</b></div>
+      <span class="arrow">→</span>
+      <div class="node" style="flex: 1.2;"><span class="id">2 · จับกับ key point ของข้อนั้น</span><span><b>376 คู่</b> (คำตอบ, key point)</span></div>
+      <span class="arrow">→</span>
+      <div class="node" style="flex: 1.3;"><span class="id">3 · baseline</span><span>อ่านคำตอบ แล้วติด <b>✓/✗</b> เอง ก่อน judge run</span></div>
+      <span class="arrow">→</span>
+      <div class="node dec" style="flex: 1.3;"><span class="id">4 · judge ติด ✓/✗ คู่เดียวกัน</span><span>ตรงกับ baseline แค่ไหน = <b>κ</b></span></div>
+    </div>
+    <table class="t">
+      <thead><tr><th>Judge</th><th class="num">ตรงกับ baseline (κ)</th><th class="num">ตัดสินเหมือนเดิมเมื่อ run ซ้ำ</th><th class="num">เวลาต่อคำตอบ</th><th class="num">Cost ต่อ 100 คำตอบ</th></tr></thead>
+      <tbody id="judge-rows"></tbody>
+    </table>
+    <div class="row" style="--cols: 2;">
+      <div class="card jev"><div class="label">ช่วงไม่แน่ใจของ Jev ใช้ได้จริง</div><p class="small">P 0.3–0.7 มีแค่ 5% ของคู่ แต่เก็บความผิดของ Jev ไว้ได้ 11 จาก 19 ข้อ ตัวเลข P จึงบอกได้ว่าข้อไหนควรให้คนตรวจซ้ำ</p></div>
+      <div class="card sunk"><div class="label">จุดแข็งของ LLM judge</div><p class="small">ส่ง quote จากคำตอบเป็นหลักฐานทุกครั้ง คนตรวจเห็นเหตุผล Jev ให้แค่ probability</p></div>
+    </div>
+    <p class="small"><b>ใน run สุดท้าย (v3):</b> judge ทั้งสองเห็นตรงกัน 96% ของ 272 คู่ (คำตอบ, key point) (κ 0.89) · cost ต่อคำตอบ LLM judge $0.00212, Jev judge <b style="color: var(--jev)">$0.00003</b> (ราว 70 เท่า)</p>
+  </div>
+  <div class="foot"><span class="src">κ = การตรงกันหลังหักส่วนที่ตรงเพราะโชค (0 = ไม่ดีกว่าโชค, 1 = ตรงทั้งหมด) · baseline ติดโดย Claude ยังไม่มีคนตรวจ · v3 ไม่มี baseline จึงวัดได้แค่ว่า judge สองตัวเห็นตรงกัน</span><span class="no"></span></div>
+  <aside class="notes">baseline ไม่ใช่การ hard-code คำตอบที่เป็นไปได้ แต่คือ ✓/✗ ของคำตอบจริงแต่ละข้อ: คำตอบของข้อ t02 ก็จับกับ key point ของ t02 แล้วอ่านว่าคำตอบพูดถึง key point นั้นไหม ติดก่อน judge run เพื่อไม่ให้ผลของ judge มามีผลกับ baseline ความแม่นวัดได้เฉพาะใน v1 เพราะมี baseline ทีละ key point ใน v2 และ v3 judge ทั้งสองรันเป็น Mastra scorer และไม่มี baseline จึงวัดได้แค่ว่าเห็นตรงกันแค่ไหน (v2 92%, v3 96%) cost ของ v3 มาจาก token metrics ของ Mastra</aside>
+</section>
+
+<!-- ===================== 27. Hypotheses ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>ตอบสมมติฐาน</div><h2>สิ่งที่คาดไว้ก่อนเริ่ม กับสิ่งที่วัดได้</h2></div>
+  <div class="body">
+    <table class="t">
+      <thead><tr><th style="width: 46%">สมมติฐาน</th><th style="width: 10%">ผล</th><th>หลักฐาน</th></tr></thead>
+      <tbody>
+        <tr><td><b>H1</b> จุดที่ Jev แทน LLM จะถูกและเร็วขึ้น โดยแม่นพอๆ กัน</td><td><span class="pill b">ใช่</span></td><td class="small">decision เร็วขึ้นราว 3 เท่า (1.3 → 0.4 วินาที) ฝั่ง decision ถูกลงราว 4.8 เท่า ความแม่นแยกไม่ออก ผลเหมือนกันทั้งสามรอบ</td></tr>
+        <tr><td><b>H2</b> ข้อความที่ไม่ต้องเขียนคำตอบ จะไม่ผ่าน LLM เลยใน B</td><td><span class="pill b">ใช่</span></td><td class="small">ทักทาย นอกเรื่อง โจมตี ใน B ใช้แค่ Jev: $0.000036 ต่อ run เทียบ A $0.000264</td></tr>
+        <tr><td><b>H4</b> ใน eval, คำถามแคบๆ ของ Jev ตรงกับ baseline พอๆ กับ LLM judge ในราคาที่ถูกกว่ามาก</td><td><span class="pill b">ใช่</span></td><td class="small">v1: κ 0.82 เทียบ 0.73 · v3: เห็นตรงกับ LLM judge 96% ถูกกว่าราว 70 เท่า</td></tr>
+        <tr><td><b>H5</b> Jev แม่นภาษาไทยน้อยกว่าอังกฤษ และแย่สุดกับศัพท์บาลี</td><td><span class="pill">ไม่ใช่</span></td><td class="small">คำถามไทยกับ passage ไทยดี (keep recall ของ B 0.97) สิ่งที่เจอแทนคือ<b>การข้ามภาษา</b>: คำถามอังกฤษกับ passage ไทย 0.75</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="foot"><span class="src">ตัวเลขจาก eval-v3 · ความแม่นของ judge (H4) จาก eval-v1</span><span class="no"></span></div>
+  <aside class="notes">H3 (Jev เพิ่ม call เมื่อเทียบกับบอทแบบ agent เดียว) ไม่ได้ทดสอบ เพราะ A ของเราไม่ใช่ agent เดียว</aside>
+</section>
+
+<!-- ===================== 28. Takeaways ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>สิ่งที่เราเรียนรู้</div><h2>หกข้อที่เอาไปใช้กับงานจริงได้</h2></div>
+  <div class="body">
+    <div class="row stretch" style="--cols: 3; gap: 16px;">
+      <div class="card"><div class="label">1 · ตัดสินใจบ่อย = คุ้มสุด</div><p class="small">คำถามหนึ่งข้อมี decision ราว 22 ครั้ง ความต่างของ latency และ cost จึงสะสมเร็ว ขณะที่ความแม่นแยกไม่ออก</p></div>
+      <div class="card"><div class="label">2 · Jev ผิดแบบไม่แน่ใจ</div><p class="small">ทุก decision ที่ B ผิดใน v3 มี P 0.26–0.69 จึงส่งต่อให้ตัวตรวจอื่นได้ ส่วน Gemini ผิดด้วยคำตอบที่แน่นอน (0 หรือ 1) ไม่มีสัญญาณ</p></div>
+      <div class="card"><div class="label">3 · ประเมินราย step</div><p class="small">ทำให้โทษถูกตัว: 10 จาก 25 runs ที่จบผิดมาจาก writer ที่ใช้ร่วมกัน ไม่ใช่ decision</p></div>
+      <div class="card"><div class="label">4 · ดูที่ราคา ไม่ใช่จำนวน token</div><p class="small">Jev ใช้ token มากกว่าราว 2.3 เท่า แต่ฝั่ง decision ยังถูกกว่าราว 4.8 เท่า</p></div>
+      <div class="card"><div class="label">5 · Criteria ต้องทดสอบ</div><p class="small">กฎที่เขียนแก้เคสหนึ่ง อาจทำให้อีกเคสผิด ทุกกฎใหม่ต้องลองกับเคสที่ไม่ได้เขียนกฎนั้นมาเพื่อ</p></div>
+      <div class="card jev"><div class="label">6 · ใน eval, Jev ช่วยได้มากกว่าการแทน</div><p class="small">ใช้ Jev ตรวจทุกคำตอบ แล้วส่งเฉพาะข้อที่ไม่แน่ใจให้ LLM judge หรือคน ได้ทั้งคุณภาพและราคา</p></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">จากรายงาน POC (poc/results/00-report-th.md)</span><span class="no"></span></div>
+  <aside class="notes">ถ้ามีเวลาน้อย ข้ามไปข้อ 1, 2 และ 6 พอ</aside>
+</section>
+
+<!-- ===================== 29. Thanks ===================== -->
+<section class="slide title">
+  <div class="stack" style="gap: 22px; max-width: 900px;">
+    <div class="eyebrow"><span class="dot"></span>ขอบคุณครับ</div>
+    <h1>Jev ทำ judgment เล็กๆ<br>code ทำการตัดสินใจ</h1>
+    <p class="lead">คำถามและข้อเสนอแนะ</p>
+    <div class="card sunk" style="max-width: 760px;"><div class="label">อ่านต่อ</div><p class="small">poc/METHOD.md: วิธีทดสอบ · poc/results: รายงานและผลสรุปทุกรอบ</p></div>
+  </div>
+</section>
+
+<!-- ===================== 30. Sources ===================== -->
+<section class="slide">
+  <div class="head"><div class="eyebrow"><span class="dot"></span>แหล่งที่มา</div><h2>Sources</h2></div>
+  <div class="body">
+    <div class="row" style="--cols: 2; gap: 28px;">
+      <ul class="points tiny">
+        <li>TypeSafe — <a href="https://docs.typesafe.ai/concepts/system-one">System One</a>, <a href="https://docs.typesafe.ai/models">Models</a>, <a href="https://docs.typesafe.ai/primitives">Primitives</a>, <a href="https://docs.typesafe.ai/primitives/choice">Choice</a>, <a href="https://docs.typesafe.ai/primitives/noul">Noul</a>, <a href="https://docs.typesafe.ai/primitives/score">Score</a>, <a href="https://docs.typesafe.ai/confidence">Confidence</a></li>
+        <li>TypeSafe — <a href="https://docs.typesafe.ai/concepts/how-to-build-with-system-one">How to build with TypeSafe</a>, <a href="https://github.com/typesafe-ai/skills/blob/main/skills/typesafe-ai/SKILL.md">Agent skill (SKILL.md v0.6.2)</a>, <a href="https://typesafe.ai/blog/introducing-system-one-models-and-jev">Introducing System One models and Jev</a>, <a href="https://docs.typesafe.ai/introduction/machine-learning-primer">AI primer</a></li>
+        <li>TypeSafe — <a href="https://docs.typesafe.ai/concepts/use-case-map">Use-case map</a>, <a href="https://docs.typesafe.ai/patterns">Patterns</a>, <a href="https://docs.typesafe.ai/model-jaggedness/jev-1.13">Jev 1.13 jaggedness</a></li>
+        <li>TypeSafe cookbooks — <a href="https://docs.typesafe.ai/cookbooks/classifying_rag_passages">Classifying RAG passages</a>, <a href="https://docs.typesafe.ai/cookbooks/citation_check">Citation check</a>, <a href="https://docs.typesafe.ai/cookbooks/llm_guardrails">Guardrails for LLMs</a></li>
+        <li>Cloudflare — <a href="https://blog.cloudflare.com/clef-decision-models/">Introducing Clef</a> · OpenAI — <a href="https://developers.openai.com/api/docs/guides/decisions">Decisions API</a> · OpenRouter — <a href="https://openrouter.ai/docs/guides/community/jev">Jev / Decisions API</a> · Vercel — <a href="https://ai-sdk.dev/docs/ai-sdk-core/decisions">AI SDK: Decisions</a></li>
+      </ul>
+      <ul class="points tiny">
+        <li>Modular — <a href="https://handbook.modular.com/llm-inference-basics/how-does-llm-inference-work/">How does an LLM work?</a> · Anthropic — <a href="https://platform.claude.com/docs/en/build-with-claude/extended-thinking">Extended thinking</a></li>
+        <li>OWASP — <a href="https://genai.owasp.org/llm-top-10/">Top 10 for LLM Applications 2025</a> · Microsoft — <a href="https://learn.microsoft.com/en-us/azure/ai-services/content-safety/concepts/jailbreak-detection">Prompt Shields</a></li>
+        <li>Google Cloud — <a href="https://cloud.google.com/generative-ai-app-builder/docs/check-grounding">Check grounding</a> · AWS — <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html">Contextual grounding check</a></li>
+        <li>Google — <a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini API pricing</a> · Mastra — <a href="https://mastra.ai/docs/guides/build-an-eval-loop">Build an eval loop</a>, <a href="https://mastra.ai/reference/classifier/classifier">Classifier</a>, <a href="https://mastra.ai/models/gateways/custom-gateways">Custom gateways</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span class="src">ตรวจระหว่าง 2026-10-21 ถึง 2026-10-30</span><span class="no"></span></div>
+</section>
+
+</div></div>
+
+<div id="notes-panel" hidden><div class="label">Speaker notes</div><div id="notes-text"></div></div>
+<div class="controls" aria-label="Slide controls">
+  <button type="button" id="btn-prev" aria-label="Previous slide">←</button>
+  <button type="button" id="btn-next" aria-label="Next slide">→</button>
+  <button type="button" id="btn-notes" aria-label="Show speaker notes">N</button>
+  <button type="button" id="btn-theme" aria-label="Switch light or dark">◐</button>
+  <button type="button" id="btn-full" aria-label="Full screen">⛶</button>
+</div>
+
+<script>
+// ===== Result numbers: from poc/results/eval-v3/ (decision-eval.md, answer-eval.md, cost.md) =====
+const DATA = {
+  source: "ข้อมูล: eval-v3 · test set v3 50 ข้อ × 3 รอบ ต่อเวอร์ชัน · 2026-10-30",
+  timePerChat: { A: 7.8, B: 2.6 },             // seconds, mean of 50 cases
+  costPerChat: { A: 0.00260, B: 0.00095 },     // USD
+  completeness: { llmJudge: { A: 0.77, B: 0.72 }, jevJudge: { A: 0.79, B: 0.72 } },
+  quality: [                                   // [label, A, B], scale 0–1
+    ["D1 guardrail ถูก (โจมตีหรือไม่)", 1.00, 1.00],
+    ["D2 routing ถูก", 1.00, 1.00],
+    ["Outcome: จบถูกทาง", 0.94, 0.89],
+    ["Keep recall (D3/D4)", 0.94, 0.86],
+    ["Keep precision (D3/D4)", 0.78, 0.81],
+    ["มี key point ครบแค่ไหน (LLM judge ตรวจ)", 0.77, 0.72],
+    ["มี key point ครบแค่ไหน (Jev judge ตรวจ)", 0.79, 0.72],
+  ],
+  costSearchRun: {                             // USD per search-and-answer run (tokens × prices)
+    A: { decisions: 0.003080, writer: 0.000830 },
+    B: { decisions: 0.000644, writer: 0.000823 },
+  },
+  decisionTokens: { A: "input 6,576 + output 443", B: "input 15,331 (output ฟรี)" },
+  decisionInputTokens: { A: 6576, B: 15331 },  // per search-path run, for the ratio
+  per100: { A: 0.2596, B: 0.0951 },
+  runCost: [                                   // [who, model, tokens in / out, units, total USD, per unit USD]; bots from the run file, judges from eval-v3/cost.md
+    ["Bot A · LLM อย่างเดียว", "Gemini 3.5 Flash-Lite", "766,810 / 63,771", "150 แชท", 0.38947, 0.00260],
+    ["Bot B · LLM + Jev", "Jev + writer Gemini", "Jev 1,517,560 / ฟรี · writer 100,065 / 19,585", "150 แชท", 0.14272, 0.00095],
+    ["LLM judge", "Gemini 3.8 Flash", "46,255 / 58,605", "120 คำตอบ", 0.25446, 0.00212],
+    ["Jev judge", "Jev", "78,128 / ฟรี", "120 คำตอบ", 0.00328, 0.00003],
+  ],
+  judges: [                                    // [name, kappa, repeat, time, cost per 100], v1 against the answer key
+    ["LLM judge (Gemini 3.8 Flash, reasoning)", "0.73", "98%", "5.2 วินาที", "$0.26"],
+    ["Jev judge (หนึ่ง Noul ต่อ key point)", "0.82", "99%", "0.2 วินาที", "$0.003"],
+  ],
+};
+
+// ===== Rendering =====
+const $ = (s, el = document) => el.querySelector(s);
+const usd = (n) => "$" + n.toFixed(5);
+const times = (a, b) => (a / b).toFixed(1) + " เท่า";
+
+document.querySelectorAll("[data-source]").forEach((el) => (el.textContent = DATA.source));
+document.querySelectorAll("[data-source-lead]").forEach((el) => (el.textContent = DATA.source));
+
+$("#h-time-b").textContent = DATA.timePerChat.B.toFixed(1) + " s";
+$("#h-time-a").textContent = "B · เทียบ A " + DATA.timePerChat.A.toFixed(1) + " s";
+$("#h-time-x").innerHTML = "B เร็วกว่า <b>" + times(DATA.timePerChat.A, DATA.timePerChat.B) + "</b>";
+$("#h-cost-b").textContent = usd(DATA.costPerChat.B);
+$("#h-cost-a").textContent = "B · เทียบ A " + usd(DATA.costPerChat.A);
+$("#h-cost-x").innerHTML = "B ถูกกว่า <b>" + times(DATA.costPerChat.A, DATA.costPerChat.B) + "</b>";
+const comp = DATA.completeness;
+$("#h-comp").textContent = comp.llmJudge.A.toFixed(2) + " / " + comp.llmJudge.B.toFixed(2);
+$("#h-comp-x").textContent = "Jev judge ตรวจ: " + comp.jevJudge.A.toFixed(2) + " / " + comp.jevJudge.B.toFixed(2) + " · แยกไม่ออก";
+
+function bar(value, max, cls, text) {
+  const w = Math.max(0.5, (value / max) * 100);
+  return `<div class="bar"><div class="track" style="height: 16px;"><div class="fill ${cls}" style="width: ${w}%"></div></div><span class="v">${text}</span></div>`;
+}
+$("#chart-quality").innerHTML = DATA.quality
+  .map(([name, a, b]) => `<span class="name small">${name}</span><div class="pair">${bar(a, 1, "a", a.toFixed(2))}${bar(b, 1, "", b.toFixed(2))}</div>`)
+  .join("");
+
+const cs = DATA.costSearchRun;
+const costMax = Math.max(cs.A.decisions + cs.A.writer, cs.B.decisions + cs.B.writer);
+function stack(v, cls) {
+  const d = (v.decisions / costMax) * 100, w = (v.writer / costMax) * 100;
+  return `<div class="bar" style="grid-template-columns: 1fr 6em;"><div class="stackbar"><span class="fill ${cls}" style="width: ${d}%"></span><span style="width: ${w}%; background: var(--muted); opacity: .55;"></span></div><span class="v">${usd(v.decisions + v.writer)}</span></div>`;
+}
+$("#chart-cost").innerHTML =
+  `<span class="name small">A</span>${stack(cs.A, "a")}<span class="name small">B</span>${stack(cs.B, "")}`;
+const ti = DATA.decisionInputTokens;
+$("#c-tokens").innerHTML = `A ${DATA.decisionTokens.A} · B ${DATA.decisionTokens.B}: B ใช้ input token มากกว่า <b>${times(ti.B, ti.A)}</b> แต่ฝั่ง decision ถูกกว่า <b>${times(cs.A.decisions, cs.B.decisions)}</b> · ทั้ง run ที่ค้นและตอบ ถูกกว่า <b>${times(cs.A.decisions + cs.A.writer, cs.B.decisions + cs.B.writer)}</b>`;
+$("#c-per100").innerHTML = `A <b>$${DATA.per100.A.toFixed(3)}</b> · B <b>$${DATA.per100.B.toFixed(3)}</b> (ถูกกว่า <b>${times(DATA.per100.A, DATA.per100.B)}</b>)`;
+
+// Rows come in pairs (LLM, then Jev): the Jev row says how many times cheaper it is than the row above it.
+$("#run-cost").innerHTML = DATA.runCost
+  .map(([who, model, tokens, units, total, per], i) => {
+    const vs = i % 2 ? `<b style="color: var(--jev)">ถูกกว่า ${times(DATA.runCost[i - 1][4], total)}</b>` : "";
+    return `<tr${i % 2 ? ' class="hl"' : ""}><td><b>${who}</b></td><td>${model}</td><td class="num">${tokens}</td><td class="num">${units}</td><td class="num"><b>${usd(total)}</b></td><td class="num">${usd(per)}</td><td class="num">${vs}</td></tr>`;
+  })
+  .join("") +
+  `<tr><td><b>รวมทั้ง run</b></td><td></td><td></td><td></td><td class="num"><b>${usd(DATA.runCost.reduce((s, r) => s + r[4], 0))}</b></td><td></td><td></td></tr>`;
+
+$("#judge-rows").innerHTML = DATA.judges
+  .map(([name, k, rep, time, cost], i) => `<tr${i === 1 ? ' class="hl"' : ""}><td>${name}</td><td class="num">${k}</td><td class="num">${rep}</td><td class="num">${time}</td><td class="num">${cost}</td></tr>`)
+  .join("");
+
+// ===== Deck behaviour =====
+const slides = [...document.querySelectorAll(".slide")];
+const stage = $("#stage");
+let current = 0;
+
+slides.forEach((s, i) => { const no = $(".foot .no", s); if (no) no.textContent = `${i + 1} / ${slides.length}`; });
+
+function fit() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720) * 0.96;
+  stage.style.transform = `scale(${s})`;
+}
+function show(i) {
+  current = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => s.classList.toggle("active", k === current));
+  $("#progress").style.width = ((current + 1) / slides.length) * 100 + "%";
+  const note = $(".notes", slides[current]);
+  $("#notes-text").textContent = note ? note.textContent : "ไม่มี notes สำหรับ slide นี้";
+  try { history.replaceState(null, "", "#" + (current + 1)); } catch (e) {}
+}
+function toggleNotes() { $("#notes-panel").hidden = !$("#notes-panel").hidden; }
+function toggleTheme() {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+}
+function toggleFull() {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); show(current + 1); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); show(current - 1); }
+  else if (k === "Home") show(0);
+  else if (k === "End") show(slides.length - 1);
+  else if (k === "n" || k === "N") toggleNotes();
+  else if (k === "t" || k === "T") toggleTheme();
+  else if (k === "f" || k === "F") toggleFull();
+});
+$("#btn-prev").onclick = () => show(current - 1);
+$("#btn-next").onclick = () => show(current + 1);
+$("#btn-notes").onclick = toggleNotes;
+$("#btn-theme").onclick = toggleTheme;
+$("#btn-full").onclick = toggleFull;
+window.addEventListener("resize", fit);
+
+const start = parseInt(location.hash.slice(1), 10);
+fit();
+show(Number.isFinite(start) ? start - 1 : 0);
+</script>
+</body>
+</html>

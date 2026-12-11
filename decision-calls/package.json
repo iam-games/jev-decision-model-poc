@@ -1,0 +1,20 @@
+{
+  "name": "decision-calls",
+  "version": "1.0.0",
+  "description": "First hand calls to Jev: the TypeSafe SDK and the AI SDK decision adapter, on the same cases.",
+  "scripts": {
+    "jev-raw": "node --env-file=.env 01-jev-raw.ts",
+    "ai-sdk": "node --env-file=.env 02-ai-sdk.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@ai-sdk/google": "4.0.105",
+    "@ai-sdk/typesafe-ai": "3.0.27",
+    "@typesafe-ai/sdk": "^0.7.0",
+    "ai": "7.0.153"
+  },
+  "private": true
+}
